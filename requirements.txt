@@ -1,4 +1,4 @@
-# Core
+# Core (CPU/AMD compatible)
 requests>=2.28
 
 # Data processing (for later phases)
@@ -6,8 +6,12 @@ numpy>=1.24
 pandas>=2.0
 pyarrow>=12.0
 
-# ML / fine-tuning (later phases)
+# ML / fine-tuning (AMD ROCm or CUDA)
+# For smooth training on AMD GPUs, install ROCm system packages first, then:
+# pip install torch --extra-index-url https://download.pytorch.org/whl/rocm6.1
+# For initial development without GPU, CPU build works but will be slow
 torch>=2.0
+
 transformers>=4.37
 peft>=0.8
 datasets>=2.14
@@ -16,3 +20,8 @@ accelerate>=0.25
 # Testing
 pytest>=7.0
 pytest-cov>=4.0
+
+# AMD ROCm Setup (if using RX 7800 XT)
+# After ROCm installation, install PyTorch with ROCm wheels:
+# pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/rocm6.1
+# Then uncomment the line above if needed

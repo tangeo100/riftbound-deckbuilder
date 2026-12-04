@@ -8,13 +8,7 @@ Status: design / pre-implementation.
 
 1. **Generate legal decks.** Given a Legend, produce a complete, rule-valid deck: Legend, Chosen Champion, 40-card Main Deck, 12 Runes, 3 Battlefields.
 2. **Make the choices explainable.** Each card in a generated deck has a value and a reason, computed by a scorer that is interpretable by construction, not by inspecting the language model.
-3. **Measure card power honestly.** Report inclusion, lift (win-rate contribution), and play rate, with sample sizes, rather than a single opaque score.
-
-## Non-goals
-
-- Pretraining a general-purpose model or a foundation model across games.
-- Playing the game end to end (a game agent). That is a possible later project.
-- Commercial use or redistribution of Riot's card data.
+3. **Measure card power.** Report inclusion, lift (win-rate contribution), and play rate, with sample sizes, rather than a single opaque score.
 
 ## Scope (v1)
 
