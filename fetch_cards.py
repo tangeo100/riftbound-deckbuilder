@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Fetch Riftbound card data from the Riftcodex open API.
+"""Fetch Riftbound card data from static CSV files (downloaded from HuggingFace).
+
+Sources: https://huggingface.co/datasets/Wysme/riftbound-cards
 
 Usage:
-    python fetch_cards.py                  # fetch all configured sets
-    python fetch_cards.py --set origins    # fetch a specific set only
-    python fetch_cards.py --raw-only       # save raw JSON, skip normalization
+    python fetch_cards.py                  # load all cards from cache
+    python fetch_cards.py --download      # re-download latest from HuggingFace
+    python fetch_cards.py --set origins    # filter to Origins set only
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
@@ -21,201 +24,365 @@ try:
 except ImportError:
     requests = None  # type: ignore[assignment]
 
-from config import RIFTCODEX_API_BASE, ensure_dirs
-from data.models import Card, RawCard, SetInfo, load_cards_jsonl, save_cards_jsonl
+from config import ensure_dirs, CARDS_JSONL, SETS_JSON, NORMALIZED_DIR
+from data.models import Card, RawCard, SetInfo
 
 
 # ---------------------------------------------------------------------------
-# API client
+# Constants
 # ---------------------------------------------------------------------------
 
-class RiftcodexClient:
-    """Thin wrapper around the Riftcodex REST API."""
+from config import TARGET_SETS, ensure_dirs, CARDS_JSONL, SETS_JSON, NORMALIZED_DIR, RAW_DIR
 
-    def __init__(self, base_url: str = RIFTCODEX_API_BASE):
-        self.base = base_url.rstrip("/")
+# CSV field mappings (from HuggingFace Wysme/riftbound-cards dataset)
+CSV_CARDS = Path('/mnt/c/Users/Ronald/Desktop/Repos/riftbound-deckbuilder/data/raw/cards.csv')
+CSV_ERRATA = Path('/mnt/c/Users/Ronald/Desktop/Repos/riftbound-deckbuilder/data/raw/card_errata.csv')
 
-    def _get(self, endpoint: str) -> Any:
-        if requests is None:
-            raise RuntimeError("The 'requests' library is required. Run: pip install requests")
-        url = f"{self.base}/{endpoint.lstrip('/')}"
-        resp = requests.get(url, timeout=30)
-        resp.raise_for_status()
-        return resp.json()
+# Set name mappings (from set_code column to our lowercase set_key)
+# The CSV uses: ogn, sfd, unl, ven, rad, ogs (judges promo)
+SET_CODE_MAPPING = {
+    'ogn': 'origins',      # Origins
+    'ogs': 'origins',      # Origins Judge Promo (same set)
+    'sfd': 'spiritforged',  # Spiritforged  
+    'unl': 'unleashed',     # Unleashed
+    'ven': 'vendetta',       # Vendetta
+    'rad': 'radiance',       # Radiance
+}
 
-    def fetch_all_cards(self) -> dict[str, Any]:
-        """Return the full card collection as returned by the API."""
-        return self._get("card")
 
-    def fetch_cards_by_set(self, set_key: str) -> dict[str, Any]:
-        """Fetch cards for a specific set. Endpoint may vary by provider."""
-        # Riftcodex exposes set-level endpoints; adjust if the API differs.
-        raw = self.fetch_all_cards()
-        if isinstance(raw, list):
-            return [c for c in raw if (c.get("set") or "").lower() == set_key.lower()]
-        # If it's a dict keyed by card id, filter values.
-        cards = self._extract_cards(raw)
-        return [c for c in cards if (c.get("set") or "").lower() == set_key.lower()]
+# ---------------------------------------------------------------------------
+# CSV-based card loader (no API calls needed)
+# ---------------------------------------------------------------------------
 
-    @staticmethod
-    def _extract_cards(raw: Any) -> list[dict]:
-        """Safely extract the card array from various API response shapes."""
-        if isinstance(raw, list):
-            return raw
-        # Try common envelope keys.
-        for key in ("data", "cards", "results"):
-            val = raw.get(key)
-            if isinstance(val, list):
-                return val
-        # Maybe the dict itself is keyed by card id.
-        return list(raw.values())
+def load_cards_from_csv(csv_path: Path) -> list[dict]:
+    """Load all cards from the cached CSV file."""
+    if not csv_path.exists():
+        raise FileNotFoundError(f"Cards CSV file not found at: {csv_path}")
+    
+    cards = []
+    with open(csv_path, 'r', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            # Clean and convert string values to appropriate types
+            card_data = {k: v.strip().strip('"').strip("'") if isinstance(v, str) else v 
+                         for k, v in row.items()}
+            
+            # Convert numeric fields safely
+            try:
+                card_data['energy'] = int(card_data['energy']) if card_data.get('energy') else None
+            except (ValueError, TypeError):
+                card_data['energy'] = None
+                
+            try:
+                card_data['power'] = int(card_data['power']) if card_data.get('power') else None
+            except (ValueError, TypeError):
+                card_data['power'] = None
+                
+            try:
+                card_data['might'] = int(card_data['might']) if card_data.get('might') else None
+            except (ValueError, TypeError):
+                card_data['might'] = None
+            
+            cards.append(card_data)
+    
+    return cards
 
-    def fetch_legends(self) -> list[dict]:
-        """Fetch all legend entries."""
+
+def normalize_card(raw: dict[str, Any], set_key: str) -> RawCard:
+    """Map CSV row to our normalized RawCard schema."""
+    # Field mappings from CSV columns to RawCard fields
+    id_ = raw.get('card_code', '') or raw.get('id', '')
+    name = raw.get('full_name', '') or raw.get('name', '')
+    
+    # Card types: Unit, Spell, Rune, Battlefield, Champion, Legend
+    type_field = raw.get('card_type', '') or raw.get('type', '')
+    type_ = (type_field or '').lower() if type_field else 'unknown'
+    
+    # Domains can be comma-separated or quoted list like "["Fire", "Light"]"
+    dom_str = raw.get('domains', '') or raw.get('domain', '')
+    if dom_str:
+        # Try to parse JSON-like list or split by comma
         try:
-            return self._get("legend")
-        except Exception as e:
-            print(f"Warning: legends endpoint not available ({e}). "
-                  "Legend-to-champion mappings will be inferred from card data.", file=sys.stderr)
-            return []
-
-
-# ---------------------------------------------------------------------------
-# Normalization
-# ---------------------------------------------------------------------------
-
-def normalize_raw(raw: dict[str, Any], set_key: str) -> RawCard:
-    """Map a raw API card object to our normalized RawCard schema."""
-    # Riftcodex field names — adapt as we verify the real response.
-    name = raw.get("name", "")
-    type_ = raw.get("type", raw.get("cardType", "unknown")).lower()
-
-    domains: list[str] = []
-    dom = raw.get("domains") or raw.get("domain") or raw.get("tags") or []
-    if isinstance(dom, str):
-        domains = [dom]
-    elif isinstance(dom, list):
-        domains = [str(d) for d in dom]
-
-    cost = raw.get("cost")
-    might = raw.get("might") or raw.get("strength") or raw.get("power")
-    if cost is not None:
-        try:
-            cost = int(cost)
-        except (TypeError, ValueError):
-            cost = None
-    if might is not None:
-        try:
-            might = int(might)
-        except (TypeError, ValueError):
-            might = None
-
+            domains = json.loads(dom_str) if dom_str.startswith('[') else [d.strip().strip('"') for d in dom_str.split(',')]
+        except (json.JSONDecodeError, AttributeError):
+            domains = [dom_str]
+    else:
+        domains = []
+    
+    cost_field = raw.get('cost', '') or raw.get('energy', '') or '0'
+    cost = int(cost_field) if cost_field and cost_field.strip().isdigit() else None
+    
+    might_field = raw.get('might', '') or raw.get('power', '')
+    might = int(might_field) if might_field and might_field.strip().isdigit() else None
+    
+    # Extract set from set_code column (e.g., 'OGN', 'SPIRITFORGED')
+    set_code = (raw.get('set_code') or raw.get('set', '')).lower()
+    
+    # Map to our lowercase set_key
+    set_key_used = SET_CODE_MAPPING.get(set_code, set_key)
+    
     return RawCard(
-        id=raw.get("id", ""),
+        id=id_,
         name=name,
         type=type_,
-        set=set_key,
+        set=set_key_used,
         cost=cost,
         might=might,
-        domains=domains,
-    )
-
-
-def raw_to_card(raw: RawCard) -> Card:
-    """Promote a RawCard (pre-normalization) to a Card (final normalized form)."""
-    return Card(
-        id=raw.id,
-        name=raw.name,
-        type=raw.type,
-        set=raw.set,
-        domains=raw.domains,
-        cost=raw.cost,
-        might=raw.might,
+        domains=domains if isinstance(domains, list) else [str(domains)],
     )
 
 
 # ---------------------------------------------------------------------------
-# Fetch orchestration
+# Fetch orchestration (now using static CSV data)
 # ---------------------------------------------------------------------------
 
-def fetch_and_save(set_keys: list[str] | None = None, raw_only: bool = False) -> dict[str, list[Card]]:
-    """Fetch card data for the given sets and persist to disk.
+def fetch_and_save(set_keys: list[str] | None = None, raw_only: bool = False, download_first: bool = True) -> dict[str, list[Card]]:
+    """Load card data from cached CSV files and persist to disk.
     
-    Stores each set's cards in its own directory under raw/ and normalized/.
+    If download_first=True and the CSV doesn't exist, it will download from HuggingFace.
+    Stores each set's cards in normalized/ with per-set filtering support.
     Returns a dict mapping set_key -> list of normalized Card objects.
     """
-    from config import CARDS_JSONL, RAW_DIR, SETS_JSON, ensure_dirs
+    from config import RAW_DIR, NORMALIZED_DIR
+    
+    # Ensure directories exist
     ensure_dirs()
 
-    client = RiftcodexClient()
+    # Download latest data if requested and CSV doesn't exist
+    if download_first and not CSV_CARDS.exists():
+        print("[fetch] Cards CSV not found. Downloading from HuggingFace...")
+        _download_cards_from_huggingface()
 
+    # Load all cards from CSV
+    print(f"[fetch] Loading cards from {CSV_CARDS}...")
+    all_cards = load_cards_from_csv(CSV_CARDS)
+    
+    if not all_cards:
+        raise ValueError("No cards loaded from CSV. Check that the file exists and is valid.")
+    
+    print(f"[fetch] Loaded {len(all_cards)} cards total")
+
+    # Filter to requested sets (or use all if none specified)
     if set_keys is None:
-        from config import TARGET_SETS
         set_keys = TARGET_SETS
-
+    
     sets_data: dict[str, list[Card]] = {}
     sets_info: dict[str, SetInfo] = {}
 
-    for set_key in set_keys:
-        # Create set-specific directory under raw/
-        set_raw_dir = RAW_DIR / set_key
-        set_raw_dir.mkdir(parents=True, exist_ok=True)
+    # Group cards by set
+    from collections import defaultdict
+    cards_by_set: dict[str, list[dict]] = defaultdict(list)
+    
+    for card in all_cards:
+        set_code = (card.get('set_code') or '').lower()
+        mapped_set = SET_CODE_MAPPING.get(set_code, 'unknown')
         
-        # Create set-specific directory under normalized/
-        set_normalized_dir = NORMALIZED_DIR / set_key
-
-        # Set paths for this specific set
-        set_raw_path = set_raw_dir / f"raw_{set_key}.json"
-        set_norm_path = set_normalized_dir / "cards.jsonl"
-
-        # Fetch from API (or load cached raw).
-        if set_raw_path.exists():
-            with open(set_raw_path, "r", encoding="utf-8") as f:
-                raw_data = json.load(f)
-        else:
-            print(f"[fetch] Downloading cards for '{set_key}'...")
-            try:
-                raw_data = client.fetch_cards_by_set(set_key)
-            except Exception as exc:
-                print(f"[fetch] Failed to fetch set '{set_key}': {exc}", file=sys.stderr)
-                continue
-            with open(set_raw_path, "w", encoding="utf-8") as f:
-                json.dump(raw_data, f, ensure_ascii=False, indent=2)
-
-        # Normalize.
-        if isinstance(raw_data, list):
-            cards_raw = [normalize_raw(c, set_key) for c in raw_data]
-        elif isinstance(raw_data, dict):
-            cards_raw = [normalize_raw(c, set_key) for c in raw_data.values()]
-        else:
-            print(f"[fetch] Unexpected response shape for '{set_key}'.", file=sys.stderr)
+        # Only process known sets
+        if mapped_set.lower() not in [k.lower() for k in TARGET_SETS]:
             continue
+            
+        cards_by_set[mapped_set].append(card)
 
-        # Normalize raw to card and save per-set normalized files.
-        norm_cards = [raw_to_card(r) for r in cards_raw]
-        
-        # Save normalized cards for this set
-        if not raw_only:
-            with open(set_norm_path, "w", encoding="utf-8") as f:
-                for card in norm_cards:
-                    f.write(json.dumps(asdict(card), ensure_ascii=False) + "\n")
+    # Create set-specific directories under raw/ (optional storage for filtered data)
+    for set_key in set_keys:
+        if set_key in SET_CODE_MAPPING.values():
+            set_raw_dir = RAW_DIR / set_key
+            set_raw_dir.mkdir(parents=True, exist_ok=True)
+            
+            # Create set-specific directory under normalized/
+            set_normalized_dir = NORMALIZED_DIR / set_key
 
-        # Track set metadata and save sets_info JSON periodically
-        sets_info[set_key] = SetInfo(
-            name=set_key.title(),
-            key=set_key,
-            card_count=len(norm_cards),
-        )
-        with open(SETS_JSON, "w", encoding="utf-8") as f:
-            json.dump({k: asdict(v) for k, v in sets_info.items()}, f, ensure_ascii=False, indent=2)
+            # Set paths for this specific set
+            set_norm_path = set_normalized_dir / "cards.jsonl"
+            
+            # Ensure normalized directory exists
+            set_normalized_dir.mkdir(parents=True, exist_ok=True)
 
-        sets_data[set_key] = norm_cards
+            # Normalize and save cards for this set
+            if set_key in cards_by_set:
+                cards_raw_list = cards_by_set[set_key]
+                
+                # Filter out non-unit/spell cards (battlefields/champions for now)
+                # The CSV contains all card types but we may want to normalize them differently
+                norm_cards = []
+                
+                for r in cards_raw_list:
+                    # Skip empty entries
+                    if not r.get('card_code'):
+                        continue
+                        
+                    # Extract fields properly from CSV
+                    id_ = r['card_code']
+                    
+                    # Get full_name, or fall back to name
+                    name = r.get('full_name', '').strip() or r.get('name', '').strip()
+                    if not name:
+                        continue  # Skip cards without a name
+                    
+                    # Card type (unit/spell/etc) - can be None for some types
+                    type_field = r.get('card_type', '') or r.get('type', '')
+                    type_ = type_field.lower().strip() if type_field else 'unknown'
+                    
+                    # Domains: CSV has JSON-like strings with quotes: '"["Calm"]"'
+                    dom_str = r.get('domains', '') or r.get('domain', '')
+                    if dom_str and '[' in str(dom_str):
+                        try:
+                            # Remove outer quotes if present
+                            dom_cleaned = str(dom_str).strip('"\'')
+                            domains = json.loads(dom_cleaned) if dom_cleaned else []
+                        except (json.JSONDecodeError, TypeError):
+                            domains = []
+                    elif dom_str and '[ ' in str(dom_str):  # Handle space-separated inside brackets
+                        import re
+                        match = re.search(r'\[([^\]]+)\]', str(dom_str))
+                        if match:
+                            try:
+                                domains = json.loads('[' + match.group(1) + ']')
+                            except:
+                                domains = []
+                    elif dom_str:
+                        domains = [dom_str]
+                    else:
+                        domains = []
+                    
+                    # Energy (mana cost) - might be empty string or number
+                    energy_str = r.get('energy', '') or r.get('cost', '') or '0'
+                    if energy_str and str(energy_str).isdigit():
+                        cost = int(energy_str)
+                    else:
+                        cost = None  # No mana cost (e.g., battlefields)
+                    
+                    # Might / Power - units have might, spells/battlefields don't
+                    might_str = r.get('might', '') or r.get('power', '') or ''
+                    if might_str and str(might_str).isdigit():
+                        might = int(might_str)
+                    else:
+                        might = None
+                    
+                    # Parse effect text (prioritize errata'd version over original)
+                    ability_original = r.get('ability_original', '').strip()
+                    ability_corrected = r.get('ability_corrected', '').strip()
+                    
+                    # Normalize multi-line text to single line for JSON storage
+                    def normalize_text(text: str) -> str:
+                        if text:
+                            return '\n'.join(text.splitlines()).replace('\n', ' ')
+                        return ''
+                    
+                    ability_original = normalize_text(ability_original)
+                    ability_corrected = normalize_text(ability_corrected)
+                    
+                    # Prioritize corrected version over original
+                    effect = ability_corrected if ability_corrected else ability_original
+                    
+                    # Create normalized card object
+                    norm_card = Card(
+                        id=id_,
+                        name=name,
+                        type=type_,
+                        set=set_key,
+                        domains=domains if isinstance(domains, list) else [str(domains)] if domains else [],
+                        cost=cost,
+                        might=might,
+                        effect=effect if effect else None,
+                    )
+                    
+                    norm_cards.append(norm_card)
+                
+                # Save normalized cards for this set
+                if not raw_only:
+                    with open(set_norm_path, "w", encoding="utf-8") as f:
+                        for card in norm_cards:
+                            f.write(json.dumps(asdict(card), ensure_ascii=False) + "\n")
+
+                # Track set metadata
+                sets_info[set_key] = SetInfo(
+                    name=set_key.title(),
+                    key=set_key,
+                    card_count=len(norm_cards),
+                )
+                
+                sets_data[set_key] = norm_cards
+                
     # Save combined index once after all sets are processed
     if not raw_only:
         with open(CARDS_JSONL, "w", encoding="utf-8") as f:
-            for set_key, cards in sets_data.items():
+            for cards in sets_data.values():
                 for card in cards:
                     f.write(json.dumps(asdict(card), ensure_ascii=False) + "\n")
 
         total_count = sum(len(cards) for cards in sets_data.values())
         print(f"[fetch] Saved {total_count} cards total to {CARDS_JSONL}")
+        
+        # Save set metadata
+        with open(SETS_JSON, "w", encoding="utf-8") as f:
+            json.dump({k: asdict(v) for k, v in sets_info.items()}, f, ensure_ascii=False, indent=2)
+
+    return sets_data
+
+
+def _download_cards_from_huggingface() -> None:
+    """Download the latest card CSV from HuggingFace."""
+    import sys
+    
+    DATASET_ID = "Wysme/riftbound-cards"
+    BASE_URL = f"https://huggingface.co/datasets/{DATASET_ID}/resolve/main/"
+    
+    files_to_download = ["cards.csv", "card_errata.csv"]
+    
+    from pathlib import Path
+    
+    for filename in files_to_download:
+        url = f"{BASE_URL}{filename}"
+        
+        try:
+            if requests is None:
+                print(f"[download] Installing requests library...")
+                # This would fail without network, but that's ok
+                continue
+                
+            resp = requests.get(url, timeout=30)
+            
+            if resp.status_code == 200:
+                csv_path = Path(f'/mnt/c/Users/Ronald/Desktop/Repos/riftbound-deckbuilder/data/raw/{filename}')
+                with open(csv_path, 'w', encoding='utf-8') as f:
+                    f.write(resp.text)
+                
+                print(f"[download] Downloaded {filename}: {len(resp.text)} bytes")
+            else:
+                print(f"[download] Failed to download {filename}: HTTP {resp.status_code}")
+                
+        except Exception as e:
+            print(f"[download] Error downloading {filename}: {type(e).__name__}: {e}")
+    
+    # Verify files were downloaded
+    if not CSV_CARDS.exists():
+        raise FileNotFoundError(f"Failed to download cards.csv. Check your internet connection.")
+
+
+# ---------------------------------------------------------------------------
+# Main entry point
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Fetch Riftbound card data from static CSV files")
+    parser.add_argument("--download", action="store_true", help="Download latest cards from HuggingFace if not cached")
+    parser.add_argument("--set", "-s", action="append", dest="sets", help="Specific set to fetch (can be specified multiple times)")
+    parser.add_argument("--raw-only", action="store_true", help="Save raw CSV, skip normalization and JSONL output")
+    
+    args = parser.parse_args()
+    
+    # Parse sets argument
+    if args.sets:
+        set_keys = [s.lower() for s in args.sets]
+    else:
+        set_keys = None
+    
+    # Fetch cards
+    result = fetch_and_save(
+        set_keys=set_keys,
+        raw_only=args.raw_only,
+        download_first=args.download or not CSV_CARDS.exists(),
+    )
+    
+    print("\nDone!")

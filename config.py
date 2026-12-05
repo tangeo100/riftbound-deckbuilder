@@ -4,11 +4,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
-# API
-RIFTCODEX_API_BASE = "https://riftcodex.com/api"
+# API - Using static CSV data from HuggingFace (Riot Games source)
+# NOTE: Direct API calls to riftcodex.com are unavailable/unreliable
+# We download cards once from https://huggingface.co/datasets/Wysme/riftbound-cards
+
 
 # Target scope (v1)
-TARGET_SETS = ["origins"]  # candidates: origins, spiritforged
+TARGET_SETS = ["origins", "spiritforged", "unleashed", "vendetta", "radiance"]  # candidates: origins, spiritforged
 FORMAT_1V1 = True
 
 # Deck construction limits

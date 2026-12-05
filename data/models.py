@@ -31,6 +31,10 @@ class RawCard:
     cost: int | None = None          # mana cost
     might: int | None = None         # strength (units mostly)
     domains: list[str] = field(default_factory=list)  # domain tags
+    
+    # Effect fields (for future API integrations)
+    effect_original: str | None = None
+    effect_corrected: str | None = None
 
 
 @dataclass
@@ -63,6 +67,7 @@ class Card:
     domains: list[str]              # always a list, may be empty
     cost: int | None = None
     might: int | None = None
+    effect: str | None = None       # Card text (prioritize ability_corrected over ability_original)
 
     @property
     def key(self) -> str:
