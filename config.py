@@ -24,7 +24,7 @@ RAW_DIR = DATA_DIR / "raw"
 NORMALIZED_DIR = DATA_DIR / "normalized"
 DECKLIST_DIR = DATA_DIR / "decklists"
 
-# Output files
+# Output files - Combined index for deck building
 CARDS_JSONL = NORMALIZED_DIR / "cards.jsonl"
 SETS_JSON = NORMALIZED_DIR / "sets.json"
 DECK_FORMAT_EXAMPLES = NORMALIZED_DIR / "deck_format_examples.jsonl"

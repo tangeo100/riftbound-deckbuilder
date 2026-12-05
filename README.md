@@ -12,9 +12,10 @@ Status: design / pre-implementation.
 
 ## Scope (v1)
 
-- One Riftbound set (candidates: Origins, Spiritforged).
-- 1v1 format only.
-- Tournament-legal construction rules (see below), not the looser kitchen-table rules.
+- Multiple Riftbound sets supported simultaneously (Origins, Spiritforged, future releases).
+- Cards organized by set: `data/normalized/<set>/cards.jsonl`.
+- Combined index at `data/normalized/cards.jsonl` for cross-set deck building.
+- Sets rotate over ~2 years; old cards remain accessible until manually removed or overwritten.
 
 ## Deck structure
 
@@ -64,8 +65,30 @@ Implementation plan: start with rejection sampling (generate, check, retry) as a
 
 ### 1. Card data
 - Source: Riftcodex open REST API (no key required).
-- Normalized table: `card_id, name, type, domains, cost, might, set`.
-- Raw API responses kept so the normalizer can be rerun when sets release.
+- **Storage by set**: Each set has its own directory under `data/raw/<set>/` and `data/normalized/<set>/`.
+- Raw API response: `{set}/raw_{set}.json`
+- Normalized cards: `{set}/cards.jsonl` (one file per set)
+- Combined index: `normalized/cards.jsonl` (all sets together for deck building)
+- Set metadata: `normalized/sets.json`
+- New sets simply get their own directory; old sets remain accessible. Cards rotate in/out over ~2 years, and the combined index ensures your model can always build with available + future cards.
+
+Fetch script (`fetch_cards.py`):
+```bash
+# Fetch all configured sets (e.g., origins)
+python fetch_cards.py
+
+# Fetch a specific set only
+python fetch_cards.py --set origins
+
+# Add new set when it releases:
+python fetch_cards.py --set spiritforged  # or any future set name
+
+# Combine multiple sets at once
+python fetch_cards.py --set origins spiritforged ancient
+
+# Raw-only mode (skip normalization, useful for debugging)
+python fetch_cards.py --raw-only
+```
 
 ### 2. Legality engine
 - A pure-Python `check_deck` function that returns a list of human-readable errors.
@@ -153,11 +176,20 @@ Licensing: Riot owns the card data. Use is limited to non-commercial, personal u
 ```
 riftdeck/
   README.md
-  data/        # raw API dumps, normalized cards, decklists
-  rules/       # legality engine and tests
-  build/       # dataset generation
-  scorer/      # presence matrix, scorer, explanations
-  train/       # fine-tuning scripts
-  decode/      # constrained generation and reranking
-  eval/        # metrics
+  data/
+    raw/           # data/raw/<set>/raw_{set}.json (API dumps per set)
+    normalized/
+      <set>/       # data/normalized/<set>/cards.jsonl (cards per set)
+        origins/
+        spiritforged/
+      cards.jsonl  # combined index of all sets (deck building)
+      sets.json    # set metadata
+    decklists/     # human or generated decks
+  rules/           # legality engine and tests
+  build/           # dataset generation
+  scorer/          # presence matrix, scorer, explanations
+  train/           # fine-tuning scripts
+  decode/          # constrained generation and reranking
+  eval/            # metrics
+  fetch_cards.py   # card data fetching script
 ```

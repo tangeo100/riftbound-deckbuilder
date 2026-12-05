@@ -13,6 +13,8 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
+from dataclasses import asdict
 
 try:
     import requests
@@ -136,9 +138,13 @@ def raw_to_card(raw: RawCard) -> Card:
 # Fetch orchestration
 # ---------------------------------------------------------------------------
 
-def fetch_and_save(set_keys: list[str] | None = None, raw_only: bool = False) -> list[Card]:
-    """Fetch card data for the given sets and persist to disk. Returns normalized cards."""
-    from config import CARDS_JSONL, RAW_DIR, SETS_JSON
+def fetch_and_save(set_keys: list[str] | None = None, raw_only: bool = False) -> dict[str, list[Card]]:
+    """Fetch card data for the given sets and persist to disk.
+    
+    Stores each set's cards in its own directory under raw/ and normalized/.
+    Returns a dict mapping set_key -> list of normalized Card objects.
+    """
+    from config import CARDS_JSONL, RAW_DIR, SETS_JSON, ensure_dirs
     ensure_dirs()
 
     client = RiftcodexClient()
@@ -147,18 +153,24 @@ def fetch_and_save(set_keys: list[str] | None = None, raw_only: bool = False) ->
         from config import TARGET_SETS
         set_keys = TARGET_SETS
 
-    all_cards: list[RawCard] = []
+    sets_data: dict[str, list[Card]] = {}
     sets_info: dict[str, SetInfo] = {}
 
     for set_key in set_keys:
-        set_path = RAW_DIR / f"raw_{set_key}.json"
+        # Create set-specific directory under raw/
+        set_raw_dir = RAW_DIR / set_key
+        set_raw_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Create set-specific directory under normalized/
+        set_normalized_dir = NORMALIZED_DIR / set_key
 
-        if set_path.exists() and not set_path.stat().st_size:
-            print(f"[fetch] Raw file exists but is empty ({set_path}). Refetching.", file=sys.stderr)
+        # Set paths for this specific set
+        set_raw_path = set_raw_dir / f"raw_{set_key}.json"
+        set_norm_path = set_normalized_dir / "cards.jsonl"
 
         # Fetch from API (or load cached raw).
-        if set_path.exists():
-            with open(set_path, "r", encoding="utf-8") as f:
+        if set_raw_path.exists():
+            with open(set_raw_path, "r", encoding="utf-8") as f:
                 raw_data = json.load(f)
         else:
             print(f"[fetch] Downloading cards for '{set_key}'...")
@@ -167,7 +179,7 @@ def fetch_and_save(set_keys: list[str] | None = None, raw_only: bool = False) ->
             except Exception as exc:
                 print(f"[fetch] Failed to fetch set '{set_key}': {exc}", file=sys.stderr)
                 continue
-            with open(set_path, "w", encoding="utf-8") as f:
+            with open(set_raw_path, "w", encoding="utf-8") as f:
                 json.dump(raw_data, f, ensure_ascii=False, indent=2)
 
         # Normalize.
@@ -179,49 +191,31 @@ def fetch_and_save(set_keys: list[str] | None = None, raw_only: bool = False) ->
             print(f"[fetch] Unexpected response shape for '{set_key}'.", file=sys.stderr)
             continue
 
-        # Track set metadata.
+        # Normalize raw to card and save per-set normalized files.
+        norm_cards = [raw_to_card(r) for r in cards_raw]
+        
+        # Save normalized cards for this set
+        if not raw_only:
+            with open(set_norm_path, "w", encoding="utf-8") as f:
+                for card in norm_cards:
+                    f.write(json.dumps(asdict(card), ensure_ascii=False) + "\n")
+
+        # Track set metadata and save sets_info JSON periodically
         sets_info[set_key] = SetInfo(
             name=set_key.title(),
             key=set_key,
-            card_count=len(cards_raw),
+            card_count=len(norm_cards),
         )
+        with open(SETS_JSON, "w", encoding="utf-8") as f:
+            json.dump({k: asdict(v) for k, v in sets_info.items()}, f, ensure_ascii=False, indent=2)
 
-        all_cards.extend(cards_raw)
-
-    # Save set metadata.
-    SETS_JSON.parent.mkdir(parents=True, exist_ok=True)
-    with open(SETS_JSON, "w", encoding="utf-8") as f:
-        json.dump({k: asdict(v) for k, v in sets_info.items()}, f, ensure_ascii=False, indent=2)
-
-    # Promote to normalized cards.
-    norm_cards = [raw_to_card(r) for r in all_cards]
-
+        sets_data[set_key] = norm_cards
+    # Save combined index once after all sets are processed
     if not raw_only:
-        save_cards_jsonl(norm_cards, CARDS_JSONL)
-        print(f"[fetch] Saved {len(norm_cards)} cards to {CARDS_JSONL}")
-    else:
-        print(f"[fetch] Raw-only mode — skipped normalization ({len(all_cards)} raw records fetched)")
+        with open(CARDS_JSONL, "w", encoding="utf-8") as f:
+            for set_key, cards in sets_data.items():
+                for card in cards:
+                    f.write(json.dumps(asdict(card), ensure_ascii=False) + "\n")
 
-    return norm_cards
-
-
-# ---------------------------------------------------------------------------
-# CLI entry point
-# ---------------------------------------------------------------------------
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Fetch Riftbound card data from Riftcodex API")
-    parser.add_argument("--set", nargs="+", help="Sets to fetch (default: configured TARGET_SETS)")
-    parser.add_argument("--raw-only", action="store_true", help="Save raw JSON only, skip normalization")
-    args = parser.parse_args()
-
-    set_keys = args.set or None
-    cards = fetch_and_save(set_keys, raw_only=args.raw_only)
-
-    if not cards:
-        print("No cards were fetched. Check API connectivity.", file=sys.stderr)
-        sys.exit(1)
-
-
-if __name__ == "__main__":
-    main()
+        total_count = sum(len(cards) for cards in sets_data.values())
+        print(f"[fetch] Saved {total_count} cards total to {CARDS_JSONL}")
