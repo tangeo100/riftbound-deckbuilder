@@ -111,23 +111,46 @@ python fetch_cards.py --set origins
 ```
 
 This will create:
-- `data/raw/raw_origins.json` - Raw API response
-- `data/normalized/cards.jsonl` - Normalized card database
+- `data/raw/origins/raw_origins.json` - Raw API response for Origins set
+- `data/normalized/origins/cards.jsonl` - Normalized cards for Origins only
+- `data/normalized/cards.jsonl` - Combined index of ALL sets (for deck building)
 - `data/normalized/sets.json` - Set metadata
 
 ### Verify Data Was Fetched
 
 ```bash
+# Check combined card count (includes all sets)
 wc -l data/normalized/cards.jsonl
-cat data/normalized/cards.jsonl | head -5
+
+# Check Origins-specific cards only
+wc -l data/normalized/origins/cards.jsonl
+
+# View first few cards from combined index
+head -5 data/normalized/cards.jsonl
 ```
 
 ### Optional: Fetch Additional Sets
 
-If more sets are released later:
+As new sets release (every 2-3 months), fetch them individually:
 
 ```bash
-python fetch_cards.py --set origins spiritforged
+# Fetch a single new set
+python fetch_cards.py --set spiritforged
+
+# Fetch multiple sets at once
+python fetch_cards.py --set origins spiritforged ancient
+
+# The combined index automatically includes all fetched sets
+```
+
+### Viewing Cards by Set
+
+```bash
+# All cards from Origins
+cat data/normalized/origins/cards.jsonl
+
+# All cards (old + new sets) for deck building
+cat data/normalized/cards.jsonl
 ```
 
 ---
