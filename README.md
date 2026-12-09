@@ -156,6 +156,53 @@ Licensing: Riot owns the card data. Use is limited to non-commercial, personal u
 0. **Environment**: ROCm-enabled PyTorch on Linux or WSL2; load and generate with Qwen 3.5 9B.
 1. **Card data**: fetch, normalize, save raw dumps.
 2. **Legality engine**: implement and test `check_deck`.
+3. **Deck data collection**: fetch real decks from riftdecks.com/HuggingFace for training.
+
+## Fetching Training Decks
+
+To collect real decklists for fine-tuning, use the dedicated fetcher scripts:
+
+### Prerequisites
+
+```bash
+pip install -r requirements_fetcher.txt
+```
+
+### Usage
+
+Fetch decks posted after October 23, 2026 (Radiance release):
+
+```bash
+python build/fetch_decks_from_hf.py --since 2026-10-23
+```
+
+Or use the HTML scraper directly (requires network access to riftdecks.com):
+
+```bash
+# Install dependencies first
+pip install beautifulsoup4 requests lxml
+
+python build/fetch_decks.py --set radiance --threshold 2026-10-23 --count 100
+```
+
+### Output
+
+Decks are saved to `data/normalized/riftdecks_decks.jsonl` in JSONL format, compatible with the training pipeline.
+
+See [`build/fetch_decks.py`](build/fetch_decks.py) and [`build/fetch_decks_from_hf.py`](build/fetch_decks_from_hf.py) for detailed usage options.
+
+### Supported Data Sources
+
+- **HuggingFace datasets**: Community decks from `Wysme/riftbound-decks` and other repositories
+- **riftdecks.com**: Direct HTML scraping (requires network access)
+- **Riftcodex API**: Official card/deck API endpoints if available
+
+### Filtering
+
+All fetched decks can be filtered by:
+- Publication date (since `2026-10-23` by default)
+- Card set (e.g., `radiance`, `origins`)
+- Legend type (optional post-processing)
 3. **Training data**: random legal decks (format), human decklists (signal).
 4. **Scorer**: presence matrix, linear model, marginal contribution, rule-based reasons.
 5. **Fine-tune**: SFT with QLoRA, Legend-held-out evaluation.

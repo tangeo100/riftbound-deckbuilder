@@ -1,0 +1,15 @@
+# Requirements for fetching decks from riftdecks.com
+# Install with: pip install -r requirements_fetcher.txt
+
+# Core web scraping
+beautifulsoup4>=4.12.0
+requests>=2.31.0
+lxml>=4.9.0
+html5lib>=1.1
+
+# Optional: for fetching from HuggingFace datasets
+huggingface-hub>=0.20.0
+datasets>=2.14.0  # For loading datasets directly
+
+# HTTP debugging (optional but useful)
+httpx>=0.25.0
