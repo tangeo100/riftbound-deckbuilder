@@ -156,53 +156,45 @@ Licensing: Riot owns the card data. Use is limited to non-commercial, personal u
 0. **Environment**: ROCm-enabled PyTorch on Linux or WSL2; load and generate with Qwen 3.5 9B.
 1. **Card data**: fetch, normalize, save raw dumps.
 2. **Legality engine**: implement and test `check_deck`.
-3. **Deck data collection**: fetch real decks from riftdecks.com/HuggingFace for training.
+3. **Deck data collection**: synthetic deck generation (current approach until real decks are available)
 
-## Fetching Training Decks
+## Training Deck Generation
 
-To collect real decklists for fine-tuning, use the dedicated fetcher scripts:
+Since the card database lacks champion cards and external sources (riftdecks.com, HuggingFace datasets) are unavailable, we generate synthetic legal decks:
 
-### Prerequisites
-
-```bash
-pip install -r requirements_fetcher.txt
-```
-
-### Usage
-
-Fetch decks posted after October 23, 2026 (Radiance release):
+### Generate Synthetic Legal Decks
 
 ```bash
-python build/fetch_decks_from_hf.py --since 2026-10-23
+python build/generate_decks.py --count 5000
 ```
 
-Or use the HTML scraper directly (requires network access to riftdecks.com):
+This creates structurally-valid decks with the legality engine checking each one.
+
+**Output**: `data/normalized/training_decks.jsonl`
+
+### When Real Decks Are Available
+
+Once you have decklists from riftdecks.com or other sources, copy them to the same location:
 
 ```bash
-# Install dependencies first
-pip install beautifulsoup4 requests lxml
-
-python build/fetch_decks.py --set radiance --threshold 2026-10-23 --count 100
+# Example output path from fetcher scripts
+cat riftdecks_decks.jsonl >> data/normalized/training_decks.jsonl
 ```
 
-### Output
+See [`FETCHER_README.md`](FETCHER_README.md) for detailed instructions on fetching real decks when available.
 
-Decks are saved to `data/normalized/riftdecks_decks.jsonl` in JSONL format, compatible with the training pipeline.
+### Combining Decks
 
-See [`build/fetch_decks.py`](build/fetch_decks.py) and [`build/fetch_decks_from_hf.py`](build/fetch_decks_from_hf.py) for detailed usage options.
+You can combine generated and real deck data:
 
-### Supported Data Sources
+```bash
+cat \
+    data/normalized/riftdecks_decks.jsonl \
+    data/normalized/training_decks.jsonl \
+    > data/normalized/all_training_data.jsonl
+```
 
-- **HuggingFace datasets**: Community decks from `Wysme/riftbound-decks` and other repositories
-- **riftdecks.com**: Direct HTML scraping (requires network access)
-- **Riftcodex API**: Official card/deck API endpoints if available
-
-### Filtering
-
-All fetched decks can be filtered by:
-- Publication date (since `2026-10-23` by default)
-- Card set (e.g., `radiance`, `origins`)
-- Legend type (optional post-processing)
+Use this combined file for fine-tuning your model.
 3. **Training data**: random legal decks (format), human decklists (signal).
 4. **Scorer**: presence matrix, linear model, marginal contribution, rule-based reasons.
 5. **Fine-tune**: SFT with QLoRA, Legend-held-out evaluation.

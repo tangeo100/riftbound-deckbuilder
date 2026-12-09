@@ -7,6 +7,13 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+
+# Export placeholder DeckBuilder for generate_decks.py imports
+class DeckBuilder:
+    """Placeholder exported from rules module (for generate_decks.py convenience)."""
+    pass
+
+
 # ---------------------------------------------------------------------------
 # Card domain helpers
 # ---------------------------------------------------------------------------
