@@ -1,6 +1,6 @@
 # Fetching Real Training Decks
 
-This repository collects real Riftbound decklists from riftatlas.com for training your language model.
+This repository collects real Riftbound Legends decklists from riftatlas.com for training your language model.
 
 ## Quick Start
 
@@ -22,17 +22,26 @@ python build/fetch_decks.py --probe
 ### 3. Fetch decks from riftatlas.com
 
 ```bash
-# Fetch 50 decks per legend (default behavior)
-python build/fetch_decks.py --max-decks-per-legend 50
+# Fetch 50 new decks across all Legends (default)
+python build/fetch_decks.py
 
-# Fetch only a specific legend (e.g., riven-the-exile)
-python build/fetch_decks.py --max-decks-per-legend 50 --legend riven-the-exile
+# Fetch a specific number of new decks
+python build/fetch_decks.py --max-decks 100
+
+# Crawl every discovered deck across all Legends
+python build/fetch_decks.py --max-decks 0
+
+# Fetch from a single Legend
+python build/fetch_decks.py --legend riven-the-exile
 
 # Probe to see discovered links without fetching
-python build/fetch_decks.py --max-decks-per-legend 50 --probe
+python build/fetch_decks.py --probe
 
 # Fetch with retries for empty/error pages
-python build/fetch_decks.py --max-decks-per-legend 20 --retry-empty --retry-errors
+python build/fetch_decks.py --retry-empty --retry-errors
+
+# Show crawl status of remembered decks
+python build/fetch_decks.py --status
 ```
 
 That's it! Decks are saved to `riftatlas_data/decks.jsonl`.
@@ -56,10 +65,24 @@ cat \
 - Saves raw HTML for each deck in `riftatlas_data/raw/`
 - State tracking via `riftatlas_data/state.jsonl` prevents duplicate fetching across runs
 
+## CLI Options
+
+| Option | Description |
+|--------|-------------|
+| `--max-decks N` | Maximum new decks to fetch per run. Use `0` for all discovered decks. Defaults to 50. |
+| `--legend SLOUGHS...` | Only query specific Legends by slug. Repeatable. Slugs are listed in the code comments. |
+| `--probe` | Discover deck URLs without fetching details (useful for preview). |
+| `--status` | Show status of already-remembered decks from `state.jsonl`. |
+| `--retry-empty` | Retry previously empty deck pages. |
+| `--retry-errors` | Retry previously errored deck pages. |
+| `--delay N` | Minimum seconds between requests (default: 3). |
+| `--max-scrolls N` | Number of scroll operations per Legend (default: 10). |
+| `--cards PATH` | Optional path to cards.csv database for card matching. |
+
 ## Files
 
 | File | Purpose |
-|------|---|
+|------|---------|
 | `build/fetch_decks.py` | Web crawler using Playwright to scrape riftatlas.com |
 | `fetch_cards.py` | Downloads card CSV from HuggingFace dataset `Wysme/riftbound-cards` |
 | `config.py` | Project configuration (sets, deck limits, data paths) |
@@ -92,3 +115,7 @@ Check:
 1. Playwright installed: `pip install playwright && playwright install chromium`
 2. riftatlas.com is accessible from your network
 3. Deck selector patterns match site structure
+
+### Unknown Legend slug error
+
+Legend slugs are defined in `build/fetch_decks.py` (lines 90-160). Use the exact slug values shown there.
