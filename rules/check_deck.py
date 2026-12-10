@@ -9,7 +9,36 @@ DeckBuilder.is_valid().
 
 from __future__ import annotations
 
+import json
 from data.models import Card, Deck, DeckEntry
+
+
+def _load_banned_cards() -> dict[str, str]:
+    """Load banned cards from config file.
+    
+    Returns a mapping of banned card names to their ban reason/version.
+    Uses rules/banned_cards.json or falls back to empty dict if not found.
+    """
+    try:
+        import os
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        bans_path = os.path.join(base_dir, "rules", "banned_cards.json")
+        
+        if os.path.exists(bans_path):
+            with open(bans_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return {
+                    name.lower().strip(): info.get("reason", "Banned") 
+                    for name, info in data.get("banned_cards", {}).items()
+                }
+    except Exception:
+        pass
+    
+    return {}
+
+
+# Load banned cards at module import time
+_BANNED_CARDS = _load_banned_cards()
 
 
 class DeckBuilder:
@@ -20,6 +49,16 @@ class DeckBuilder:
         self._legend_domains: dict[str, set[str]] = {}
         self._champion_domains: dict[str, set[str]] = {}
         self._legend_champions: dict[str, set[str]] = {}
+
+    @staticmethod
+    def _flatten_deck_entries(entries: list[dict]) -> list[tuple[str, int]]:
+        """Flatten deck entries to (name, copies) pairs."""
+        return [(e.get("name", ""), e.get("copies", 0)) for e in entries]
+
+    @staticmethod
+    def _flatten_rune_entries(runes: dict[str, int]) -> list[tuple[str, int]]:
+        """Flatten rune dictionary to (name, count) pairs."""
+        return [(name, count) for name, count in runes.items()]
 
     def register_legend(self, legend_name: str, domains: list[str], champions: list[str]) -> None:
         """Register which domains and champions are allowed for a legend."""
@@ -47,13 +86,35 @@ class DeckBuilder:
         legend_name = legend_name or deck.legend
         errors: list[str] = []
 
+        # 6. Check for banned cards first (before any other checks).
+        banlist = _BANNED_CARDS
+        all_deck_cards = list(self._flatten_deck_entries(deck.main_deck)) + \
+                         list(self._flatten_rune_entries(deck.runes))
+        for card_name, _ in all_deck_cards:
+            if card_name and card_name.lower() in banlist:
+                reason = banlist[card_name.lower()]
+                errors.append(
+                    f"'{card_name}' is banned ({reason}). Remove from deck."
+                )
+
         # 1. Legend must exist and be known.
         if not self._legend_domains.get(legend_name):
             if legend_name not in (c for c in self.cards if self.cards[c].type == "legend"):
                 errors.append(f"Legend '{legend_name}' is unknown or has no domain data.")
                 return errors
 
-        # 2. Chosen Champion must exist and match the Legend's allowed list.
+        # 6. Check for banned cards in main deck and runes.
+        banlist = _BANNED_CARDS
+        all_deck_cards = list(self._flatten_deck_entries(deck.main_deck)) + \
+                         list(self._flatten_rune_entries(deck.runes))
+        for card_name, _ in all_deck_cards:
+            if card_name and card_name.lower() in banlist:
+                reason = banlist[card_name.lower()]
+                errors.append(
+                    f"'{card_name}' is banned ({reason}). Remove from deck."
+                )
+
+        # 1. Legend must exist and be known.
         champion = self.cards.get(deck.champion)
         if not champion:
             errors.append(f"Champion '{deck.champion}' not found in card pool.")
@@ -67,7 +128,7 @@ class DeckBuilder:
                     f"'{legend_name}' domain identity."
                 )
 
-        # 3. Battlefields (exactly 3, unique names).
+        # 2. Chosen Champion must exist and match the Legend's allowed list.
         if len(deck.battlefields) != 3:
             errors.append(
                 f"Battlefield count is {len(deck.battlefields)}, expected 3."
@@ -75,7 +136,7 @@ class DeckBuilder:
         elif len(set(deck.battlefields)) < 3:
             errors.append("Battlefields must have unique names.")
 
-        # 4. Runes (total == 12, domains valid for chosen champion).
+        # 3. Battlefields (exactly 3, unique names).
         total_runes = sum(deck.runes.values())
         if total_runes != 12:
             errors.append(
@@ -97,14 +158,14 @@ class DeckBuilder:
                         f"Invalid rune names: {sorted(invalid)}."
                     )
 
-        # 5. Main deck structure.
+        # 4. Runes (total == 12, domains valid for chosen champion).
         total_main = sum(e.copies for e in deck.main_deck)
         if total_main != 40:
             errors.append(
                 f"Main deck has {total_main} cards (counting copies), expected 40."
             )
 
-        # Copy limits.
+        # 5. Main deck structure.
         for entry in deck.main_deck:
             if entry.copies > 3:
                 errors.append(f"'{entry.name}' has {entry.copies} copies, max is 3.")
@@ -116,7 +177,7 @@ class DeckBuilder:
                 errors.append(f"'{entry.name}' appears as a separate entry; merge with existing copies.")
             seen_names.add(entry.name)
 
-        # Domain legality for every card.
+        # 6. Domain legality for every card.
         legend_domains = self._legend_domains.get(legend_name, set())
         if legend_domains:
             for entry in deck.main_deck:

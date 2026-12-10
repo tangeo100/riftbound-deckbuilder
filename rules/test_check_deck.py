@@ -142,5 +142,65 @@ class TestLegendRegistration:
         assert not any("does not match" in e for e in errs)
 
 
+# ---------------------------------------------------------------------------
+# Tests — banned cards support
+# ---------------------------------------------------------------------------
+
+
+class TestBannedCards:
+    """Test that banned cards are detected."""
+    
+    def test_banned_card_in_main_deck(self):
+        # Simulate a banlist with one card
+        import os
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        bans_path = os.path.join(base_dir, "rules", "banned_cards.json")
+        
+        # Create a temporary banned cards file for this test
+        import json
+        temp_bans = {"Nemesis": {"reason": "Overpowered"}}
+        with open(bans_path, "w") as f:
+            json.dump({"banned_cards": temp_bans}, f)
+        
+        try:
+            # Create a deck with the banned card
+            cards = _make_cards()
+            builder = DeckBuilder(cards)
+            deck = _build_valid_deck(cards)
+            
+            errs = builder.validate(deck, legend_name="Eirik")
+            
+            # Should detect the banned card
+            assert any("Nemesis" in e and "banned" in e.lower() for e in errs)
+            assert any("Overpowered" in e for e in errs)
+        finally:
+            # Restore empty bans file (no permanent bans by default)
+            with open(bans_path, "w") as f:
+                json.dump({"banned_cards": {}}, f)
+    
+    def test_legally_banned_card_not_detected(self):
+        """Test that non-banned cards don't trigger errors."""
+        import os
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        bans_path = os.path.join(base_dir, "rules", "banned_cards.json")
+        
+        with open(bans_path, "w") as f:
+            json.dump({"banned_cards": {}}, f)  # No bans
+        
+        try:
+            cards = _make_cards()
+            builder = DeckBuilder(cards)
+            deck = _build_valid_deck(cards)
+            
+            errs = builder.validate(deck, legend_name="Eirik")
+            
+            # Nemesis should not be flagged as banned when no bans exist
+            assert not any("banned" in e.lower() for e in errs)
+        finally:
+            # Clean up test bans file
+            with open(bans_path, "w") as f:
+                json.dump({"banned_cards": {}}, f)
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

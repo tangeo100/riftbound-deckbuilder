@@ -41,6 +41,13 @@ cat \
 | `build/fetch_decks.py` | Main web crawler (uses Playwright) |
 | `fetch_cards.py` | Downloads card CSV from HuggingFace |
 | `requirements_fetcher.txt` | Python dependencies (Playwright, requests) |
+| `rules/check_deck.py` | Legality engine with ban list checks |
+| `rules/banned_cards.json` | Currently banned cards config |
+
+## Output
+
+- **riftatlas_data/decks.jsonl** - Fetched decklists in JSONL format
+- Each line: `{url, fetched_at, cards, uncounted_known, raw_file}`
 
 ## Output
 
