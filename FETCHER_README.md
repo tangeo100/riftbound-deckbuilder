@@ -22,12 +22,18 @@ python build/fetch_decks.py --probe
 ### 3. Fetch decks from riftatlas.com
 
 ```bash
-python build/fetch_decks.py --max-decks 50
-```
+# Fetch 50 decks per legend (default behavior)
+python build/fetch_decks.py --max-decks-per-legend 50
 
-Optional flags:
-- `--retry-empty` - Revisit pages that returned no cards
-- `--retry-errors` - Revisit pages that previously errored
+# Fetch only a specific legend (e.g., riven-the-exile)
+python build/fetch_decks.py --max-decks-per-legend 50 --legend riven-the-exile
+
+# Probe to see discovered links without fetching
+python build/fetch_decks.py --max-decks-per-legend 50 --probe
+
+# Fetch with retries for empty/error pages
+python build/fetch_decks.py --max-decks-per-legend 20 --retry-empty --retry-errors
+```
 
 That's it! Decks are saved to `riftatlas_data/decks.jsonl`.
 
