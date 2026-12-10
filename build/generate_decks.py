@@ -10,9 +10,9 @@ Usage:
     python build/generate_decks.py --count 5000         # generate 5,000 decks
     python build/generate_decks.py --set origins        # target a specific set
 
-Note: When external deck sources (riftdecks.com, HuggingFace) are unavailable,
-this script generates synthetic but fully legal decks that can serve as high-quality
+Note: This script generates synthetic but fully legal decks that can serve as high-quality
 training data. The legality engine ensures each generated deck is valid.
+Real decklists from riftatlas.com can be added using fetch_decks.py.
 """
 
 from __future__ import annotations

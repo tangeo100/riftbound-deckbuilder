@@ -160,7 +160,7 @@ Licensing: Riot owns the card data. Use is limited to non-commercial, personal u
 
 ## Training Deck Generation
 
-Since the card database lacks champion cards and external sources (riftdecks.com, HuggingFace datasets) are unavailable, we generate synthetic legal decks:
+We generate synthetic legal decks to train the model. You can also add real decklists from riftatlas.com.
 
 ### Generate Synthetic Legal Decks
 
@@ -172,16 +172,9 @@ This creates structurally-valid decks with the legality engine checking each one
 
 **Output**: `data/normalized/training_decks.jsonl`
 
-### When Real Decks Are Available
+### Fetch Real Decks from riftatlas.com (optional)
 
-Once you have decklists from riftdecks.com or other sources, copy them to the same location:
-
-```bash
-# Example output path from fetcher scripts
-cat riftdecks_decks.jsonl >> data/normalized/training_decks.jsonl
-```
-
-See [`FETCHER_README.md`](FETCHER_README.md) for detailed instructions on fetching real decks when available.
+See [`FETCHER_README.md`](FETCHER_README.md) for instructions on fetching real decklists from riftatlas.com and combining them with synthetic data.
 
 ### Combining Decks
 
@@ -189,7 +182,7 @@ You can combine generated and real deck data:
 
 ```bash
 cat \
-    data/normalized/riftdecks_decks.jsonl \
+    riftatlas_data/decks.jsonl \
     data/normalized/training_decks.jsonl \
     > data/normalized/all_training_data.jsonl
 ```
@@ -213,22 +206,36 @@ Use this combined file for fine-tuning your model.
 ## Repository layout
 
 ```
-riftdeck/
-  README.md
+riftbound-deckbuilder/
+  README.md                      # This file
+  FETCHER_README.md              # Fetching real decks from riftatlas.com
+  requirements_fetcher.txt       # Dependencies for fetcher scripts
+  fetch_cards.py                 # Download card CSV from HuggingFace
+  
   data/
-    raw/           # data/raw/<set>/raw_{set}.json (API dumps per set)
     normalized/
-      <set>/       # data/normalized/<set>/cards.jsonl (cards per set)
-        origins/
-        spiritforged/
-      cards.jsonl  # combined index of all sets (deck building)
-      sets.json    # set metadata
-    decklists/     # human or generated decks
-  rules/           # legality engine and tests
-  build/           # dataset generation
-  scorer/          # presence matrix, scorer, explanations
-  train/           # fine-tuning scripts
-  decode/          # constrained generation and reranking
-  eval/            # metrics
-  fetch_cards.py   # card data fetching script
+      cards.jsonl                # Combined index of all sets (deck building)
+      sets.json                  # Set metadata
+      <set>/                     # Per-set card lists:
+        origins/cards.jsonl
+        spiritforged/cards.jsonl
+        ...
+  
+  riftatlas_data/                # Fetched decks from riftatlas.com
+    decks.jsonl                  # Combined output of all fetched decks
+    raw/                         # Raw HTML for each deck
+  
+  build/
+    fetch_decks.py               # Web crawler to fetch decks from riftatlas.com
+    generate_decks.py            # Generate synthetic legal decks
+    generate_training_data.py    # Simple synthetic deck generator
+  
+  scorer/                       # Card scoring and explanations
+  rules/                        # Legality engine tests
 ```
+
+## Quick Reference
+
+- **Fetch cards**: `python fetch_cards.py`
+- **Fetch decks**: `python build/fetch_decks.py --max-decks 50`
+- **Generate synthetic decks**: `python build/generate_decks.py --count 5000`

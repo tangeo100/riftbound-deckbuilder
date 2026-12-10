@@ -8,8 +8,8 @@ Usage:
     python build/generate_training_data.py --count 100        # Generate 100 decks
     python build/generate_training_data.py --random          # Fully random cards
 
-Note: This is a simplified version that generates legal deck structures when
-external data sources (riftdecks.com, HuggingFace datasets) are unavailable.
+Note: This script generates legal deck structures for training. Real decks can be
+fetched from riftatlas.com using fetch_decks.py and added to the training set.
 """
 
 from __future__ import annotations
