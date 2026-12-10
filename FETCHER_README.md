@@ -7,7 +7,7 @@ This repository collects real Riftbound decklists from riftatlas.com for trainin
 ### 1. Install dependencies
 
 ```bash
-pip install -r requirements_fetcher.txt
+pip install -r requirements.txt
 playwright install chromium
 ```
 
@@ -57,7 +57,7 @@ cat \
 | `build/fetch_decks.py` | Web crawler using Playwright to scrape riftatlas.com |
 | `fetch_cards.py` | Downloads card CSV from HuggingFace dataset `Wysme/riftbound-cards` |
 | `config.py` | Project configuration (sets, deck limits, data paths) |
-| `requirements_fetcher.txt` | Python dependencies (Playwright, requests) |
+| `requirements.txt` | All Python dependencies (core + fetcher combined) |
 | `rules/check_deck.py` | Legality engine with ban list checks and domain validation |
 | `rules/banned_cards.json` | Config file for currently banned cards |
 | `data/models.py` | Data models for Card and Deck structures |

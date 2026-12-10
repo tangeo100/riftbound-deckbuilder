@@ -215,9 +215,8 @@ riftbound-deckbuilder/
   FETCHER_README.md              # Fetching real decks from riftatlas.com
   
   config.py                      # Project configuration (sets, deck limits)
-  requirements.txt               # All dependencies (core + fetcher)
-  requirements_fetcher.txt       # Dependencies for fetcher scripts only
-
+  requirements.txt               # All dependencies (core + fetcher combined)
+  
 # Note: Playwright browsers must be installed separately after pip install
 #     playwright install chromium
   
