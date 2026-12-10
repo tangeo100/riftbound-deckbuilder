@@ -1,5 +1,0 @@
-# Requirements for fetching decks from riftatlas.com
-pip install playwright requests
-
-# Install Playwright browsers (must run separately)
-playwright install chromium

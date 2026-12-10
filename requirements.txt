@@ -1,27 +1,56 @@
-# Core (CPU/AMD compatible)
-requests>=2.28
+# =============================================================================
+# All Requirements for Riftbound Deck Builder
+# =============================================================================
+# Install all dependencies:
+#     pip install -r requirements.txt
+#
+# Then install Playwright browsers (must run separately):
+#     playwright install chromium
+#
+# Or run the one-liner:
+#     pip install playwright requests && playwright install chromium
 
-# Data processing (for later phases)
+# -----------------------------------------------------------------------------
+# Core Web / Scraping (fetcher scripts)
+# -----------------------------------------------------------------------------
+requests>=2.28
+playwright>=1.40
+
+# Playwright browsers (install separately after pip install above):
+# Uncomment to add to auto-install:
+# # pip install playwright && playwright install chromium
+
+# -----------------------------------------------------------------------------
+# Data Processing & ML Dependencies
+# -----------------------------------------------------------------------------
+# NumPy for data manipulation
 numpy>=1.24
+
+# pandas for CSV handling
 pandas>=2.0
+
+# pyarrow for fast Arrow-backed I/O
 pyarrow>=12.0
 
-# ML / fine-tuning (AMD ROCm or CUDA)
-# For smooth training on AMD GPUs, install ROCm system packages first, then:
-# pip install torch --extra-index-url https://download.pytorch.org/whl/rocm6.1
-# For initial development without GPU, CPU build works but will be slow
+# PyTorch (AMD ROCm or CUDA - choose appropriate index)
 torch>=2.0
+# For AMD ROCm: pip install torch --index-url https://download.pytorch.org/whl/rocm6.1
+# For CUDA: keep the original PyPI URL above
 
+# Transformers for model loading
 transformers>=4.37
+
+# PEFT for efficient fine-tuning (QLoRA)
 peft>=0.8
+
+# HuggingFace datasets library
 datasets>=2.14
+
+# accelerate for multi-GPU training
 accelerate>=0.25
 
-# Testing
+# -----------------------------------------------------------------------------
+# Testing & Development
+# -----------------------------------------------------------------------------
 pytest>=7.0
 pytest-cov>=4.0
-
-# AMD ROCm Setup (if using RX 7800 XT)
-# After ROCm installation, install PyTorch with ROCm wheels:
-# pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/rocm6.1
-# Then uncomment the line above if needed
