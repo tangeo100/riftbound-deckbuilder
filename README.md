@@ -64,30 +64,33 @@ Implementation plan: start with rejection sampling (generate, check, retry) as a
 ## Components
 
 ### 1. Card data
-- Source: Riftcodex open REST API (no key required).
-- **Storage by set**: Each set has its own directory under `data/raw/<set>/` and `data/normalized/<set>/`.
-- Raw API response: `{set}/raw_{set}.json`
+- **Source**: Static CSV from HuggingFace dataset `Wysme/riftbound-cards` (downloaded once, cached locally). Direct API calls to riftcodex.com are unavailable; we use the cached CSV as our authoritative source.
+- **Storage by set**: Each set has its own directory under `data/normalized/<set>/`.
+- Raw CSV cache: `data/raw/cards.csv` and `data/raw/card_errata.csv` (downloaded from HuggingFace)
 - Normalized cards: `{set}/cards.jsonl` (one file per set)
-- Combined index: `normalized/cards.jsonl` (all sets together for deck building)
-- Set metadata: `normalized/sets.json`
+- Combined index: `data/normalized/cards.jsonl` (all sets together for deck building)
+- Set metadata: `data/normalized/sets.json`
 - New sets simply get their own directory; old sets remain accessible. Cards rotate in/out over ~2 years, and the combined index ensures your model can always build with available + future cards.
 
 Fetch script (`fetch_cards.py`):
 ```bash
-# Fetch all configured sets (e.g., origins)
+# Fetch all configured sets (Origins, Spiritforged, Unleashed, Vendetta, Radiance)
 python fetch_cards.py
+
+# Download fresh from HuggingFace if cache is missing
+python fetch_cards.py --download
 
 # Fetch a specific set only
 python fetch_cards.py --set origins
 
 # Add new set when it releases:
-python fetch_cards.py --set spiritforged  # or any future set name
+python fetch_cards.py --set unleashed
 
 # Combine multiple sets at once
-python fetch_cards.py --set origins spiritforged ancient
+python fetch_cards.py --set origins spiritforged unleashed
 
 # Raw-only mode (skip normalization, useful for debugging)
-python fetch_cards.py --raw-only
+python fetch_cards.py --download  # downloads CSV but doesn't normalize
 ```
 
 ### 2. Legality engine
@@ -133,15 +136,16 @@ python fetch_cards.py --raw-only
 - The main view is a scatter of lift against inclusion. A raw "win rate : inclusion" ratio is not used because it is unstable for rarely played cards.
 - Inclusion-based values are labeled as such and are not presented as strength.
 
-## Data
+## Data Sources
 
-| Data | Source | Used for | Status |
+| Data | Source | Used for | Notes |
 |---|---|---|---|
-| Card database | Riftcodex API | Card table, legality checks | To verify field names |
-| Decklists | Public sources (check terms) | Training decks, inclusion rates | To identify sources |
+| Card database | HuggingFace `Wysme/riftbound-cards` (CSV) | Card table, legality checks, scoring | Downloaded once and cached; includes errata corrections |
+| Decklists | riftatlas.com | Training decks, inclusion rates | Public community decks; polite crawler with rate limiting |
 | Game results | TBD | Lift, play rate | Unknown whether public data exists; may need a simulator or self-collected games |
+| Banned cards | `rules/banned_cards.json` | Legality enforcement | Currently empty; add banned cards as needed |
 
-Licensing: Riot owns the card data. Use is limited to non-commercial, personal use. Do not publish or sell the dataset.
+Licensing: Riot owns the card data. Use is limited to non-commercial, personal use. Do not publish or sell the dataset. Riftatlas.com decks are user-submitted content subject to their Terms of Service.
 
 ## Evaluation
 
@@ -153,10 +157,10 @@ Licensing: Riot owns the card data. Use is limited to non-commercial, personal u
 
 ## Phases
 
-0. **Environment**: ROCm-enabled PyTorch on Linux or WSL2; load and generate with Qwen 3.5 9B.
-1. **Card data**: fetch, normalize, save raw dumps.
-2. **Legality engine**: implement and test `check_deck`.
-3. **Deck data collection**: synthetic deck generation (current approach until real decks are available)
+0. **Environment setup**: ROCm-enabled PyTorch on Linux or WSL2; load and generate with Qwen 3.5 9B
+1. **Card data**: Fetch, normalize, save raw dumps from HuggingFace dataset `Wysme/riftbound-cards`
+2. **Legality engine**: Implemented `check_deck` with ban list support and domain validation
+3. **Training decks**: Synthetic deck generation via `build/generate_decks.py`; optionally add real decks from riftatlas.com
 
 ## Training Deck Generation
 
@@ -197,11 +201,11 @@ Use this combined file for fine-tuning your model.
 
 ## Open questions
 
-- Source and terms for decklists.
-- Source of game-level results, or whether to build a simulator.
-- Exact Riftbound card fields and domain rules for Legends with two domains.
-- ROCm support for the RX 7800 XT with QLoRA on the target PyTorch version.
-- Whether the sideboard exists in the rules that apply to the target format.
+- **Decklist sources**: Currently using synthetic deck generation; real decks from riftatlas.com can be added.
+- **Game-level results**: Unknown whether public data exists; may need a simulator or self-collected games for lift/play rate metrics.
+- **Exact Riftbound card fields and domain rules**: Need to verify field names in the HuggingFace CSV dataset.
+- **ROCm support**: Verify ROCm compatibility for RX 7800 XT with QLoRA on target PyTorch version (AMD).
+- **Sideboard format**: Verify whether sideboard exists in the official tournament rules that apply to the target format.
 
 ## Repository layout
 
@@ -209,33 +213,67 @@ Use this combined file for fine-tuning your model.
 riftbound-deckbuilder/
   README.md                      # This file
   FETCHER_README.md              # Fetching real decks from riftatlas.com
-  requirements_fetcher.txt       # Dependencies for fetcher scripts
-  fetch_cards.py                 # Download card CSV from HuggingFace
+  
+  config.py                      # Project configuration (sets, deck limits)
+  requirements.txt               # All dependencies (core + fetcher)
+  requirements_fetcher.txt       # Dependencies for fetcher scripts only
+
+# Note: Playwright browsers must be installed separately after pip install
+#     playwright install chromium
+  
+  fetch_cards.py                 # Download and normalize cards from HuggingFace
+  check_db.py                    # Utility script to inspect the card database
   
   data/
+    models.py                    # Data models (Card, Deck, etc.)
     normalized/
-      cards.jsonl                # Combined index of all sets (deck building)
-      sets.json                  # Set metadata
-      <set>/                     # Per-set card lists:
+      cards.jsonl                # Combined index of all sets
+      sets.json                  # Set metadata and card counts
+      <set>/                     # Per-set directories:
         origins/cards.jsonl
         spiritforged/cards.jsonl
-        ...
+        unleashed/cards.jsonl
+        vendetta/cards.jsonl
+        radiance/cards.jsonl
   
   riftatlas_data/                # Fetched decks from riftatlas.com
-    decks.jsonl                  # Combined output of all fetched decks
-    raw/                         # Raw HTML for each deck
-  
+    decks.jsonl                  # Combined decklists in JSONL format
+    state.jsonl                  # State tracking (visited decks, status)
+    raw/                         # Raw HTML for each fetched deck
+    
   build/
-    fetch_decks.py               # Web crawler to fetch decks from riftatlas.com
+    fetch_decks.py               # Web crawler using Playwright
     generate_decks.py            # Generate synthetic legal decks
     generate_training_data.py    # Simple synthetic deck generator
   
-  scorer/                       # Card scoring and explanations
-  rules/                        # Legality engine tests
+  scorer/                        # Card scoring and explanations (TBD)
+  rules/
+    check_deck.py                # Legality engine with ban list validation
+    banned_cards.json            # Currently banned cards configuration
+    test_check_deck.py           # Unit tests for legality engine
 ```
 
 ## Quick Reference
 
-- **Fetch cards**: `python fetch_cards.py`
-- **Fetch decks**: `python build/fetch_decks.py --max-decks 50`
-- **Generate synthetic decks**: `python build/generate_decks.py --count 5000`
+### Card Data
+
+- **Download cards from HuggingFace** (if cache missing): `python fetch_cards.py --download`
+- **Fetch all sets** (cached or fresh): `python fetch_cards.py`
+- **Fetch specific set**: `python fetch_cards.py --set origins`
+- **Multiple sets**: `python fetch_cards.py --set origins spiritforged unleashed`
+- **Inspect database**: `python check_db.py`
+
+### Deck Fetching
+
+- **Fetch real decks** from riftatlas.com: `python build/fetch_decks.py --max-decks 50`
+- **Status check**: `python build/fetch_decks.py --status`
+- **Retry empty/error pages**: `python build/fetch_decks.py --max-decks 20 --retry-empty --retry-errors`
+
+### Synthetic Training Data
+
+- **Generate synthetic legal decks**: `python build/generate_decks.py --count 5000`
+
+### Legality Engine
+
+- **Check a deck programmatically**: Import from `rules.check_deck` and use `DeckBuilder.validate()`
+- **Banned cards config**: Edit `rules/banned_cards.json` to add banned card names
