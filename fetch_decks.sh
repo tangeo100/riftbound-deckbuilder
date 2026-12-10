@@ -1,6 +1,6 @@
 #!/bin/bash
-# Simple wrapper to fetch Riftbound decklists from riftdecks.com
-# Usage: ./fetch_decks.sh [--since YYYY-MM-DD] [--count N]
+# Simple wrapper to fetch Riftbound decklists from riftatlas.com using the web crawler
+# Usage: ./fetch_decks.sh [--max-decks N] [--cards cards.csv]
 
 set -e
 
@@ -8,27 +8,35 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$SCRIPT_DIR"
 
 # Default values
-SINCE_DATE="${1:-2026-10-23}"
-COUNT="${2:-100}"
-OUTPUT_FILE="$SCRIPT_DIR/data/normalized/riftdecks_decks.jsonl"
+MAX_DECKS="${1:-50}"
+CARDS_FILE=""
 
-echo "Fetching Riftbound decklists from riftdecks.com..."
-echo "  Date threshold: $SINCE_DATE"
-echo "  Max decks per run: $COUNT"
-echo "  Output: $OUTPUT_FILE"
+echo "Fetching Riftbound decklists from riftatlas.com..."
+echo "  Max decks per run: $MAX_DECKS"
+echo "  Output: $SCRIPT_DIR/rifatlas_data/decks.jsonl"
 echo ""
 
 # Check if Python fetcher exists
-if [ ! -f "$SCRIPT_DIR/build/fetch_decks_from_hf.py" ]; then
-    echo "ERROR: Deck fetcher not found. Run:'pip install -r requirements_fetcher.txt'"
+if [ ! -f "$SCRIPT_DIR/build/fetch_decks.py" ]; then
+    echo "ERROR: Deck fetcher not found. Run: 'pip install playwright'"
+    echo "        Also ensure chromium is installed: playwright install chromium"
     exit 1
 fi
 
-# Run the Python fetcher
-python3 "$SCRIPT_DIR/build/fetch_decks_from_hf.py" \
-    --since "$SINCE_DATE" \
-    --output "$OUTPUT_FILE" \
-    "$@"
+# Build arguments for the Python fetcher
+ARGS="--max-decks $MAX_DECKS"
+if [ -n "$CARDS_FILE" ]; then
+    ARGS="$ARGS --cards $CARDS_FILE"
+fi
+
+echo "Running the web crawler..."
+python3 "$SCRIPT_DIR/build/fetch_decks.py" $ARGS 2>&1 || true
 
 echo ""
-echo "Done! Check $OUTPUT_FILE for fetched decklists."
+OUTPUT_FILE="$SCRIPT_DIR/rifatlas_data/decks.jsonl"
+if [ -f "$OUTPUT_FILE" ]; then
+    DECK_COUNT=$(wc -l < "$OUTPUT_FILE")
+    echo "Done! Check $OUTPUT_FILE for fetched decklists ($DECK_COUNT decks)."
+else
+    echo "Note: No output file created. Check for errors above."
+fi
