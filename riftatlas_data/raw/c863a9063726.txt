@@ -1,0 +1,289 @@
+Skip to main content
+RiftAtlas
+Use the up and down arrow keys to navigate suggestions, Enter to choose, and Escape to close.
+Ctrl K
+Advanced
+Cards
+Decks
+Events
+Sealed
+Play
+Contact
+Discord
+Follow us on X
+Dark mode
+EN
+简体中文
+FR
+한국어
+Metafy · Not connected
+Buy me a coffee
+Sign in
+Sign up
+Back to Decks
+Set 5 Dragon Voli (no 2-drops)
+
+by saucyboss
+·
+Volibear
+·
+Updated Dec 9, 2026
+
+Play
+Save to my decks
+2
+0
+List
+Stats
+LEGEND
+1/1
+1X
+Volibear, Relentless Storm
+CHAMPION
+1/1
+1X
+Volibear, Furious
+10
+·
+9
+MAIN DECK
+39/39
+3X
+Bilgewater Tracker
+3
+·
+3
+3X
+Blazing Scorcher
+5
+·
+5
+2X
+Challenge
+2
+2X
+Dune Drake
+5
+·
+5
+3X
+Elder Dragon
+12
+·
+10
+1X
+Falling Star
+2
+1X
+Ferrous Forerunner
+6
+·
+6
+3X
+Gentle Gemdragon
+8
+·
+8
+2X
+Herald of Scales
+4
+·
+3
+3X
+Kadregrin the Infernal
+9
+·
+9
+1X
+Kinkou Initiate
+3
+·
+3
+2X
+Portable Portal
+2
+3X
+Rengar, Trophy Hunter
+5
+·
+6
+1X
+Repulse
+1
+3X
+Seraphic Wyvern
+7
+·
+7
+3X
+Sky Splitter
+8
+1X
+Stormbringer
+6
+2X
+Titanic Shrine
+3
+Guide
+
+Always go first when its your choice ->
+
+1) Going first and missing your 2 drop is the same point-tempo as going second, except now you have an extra card drawn (from the 1st turn) and start with an extra rune (4 runes instead of 3).
+
+2) Sure, the opponent now starts their "turn 1" with 3 runes instead of 2, but most decks cant utilize the extra rune efficiently and we also don't interact much in our early turns anyway.
+
+Notable curves with Seraphic Wyvern, sorted/number by turns
+
+Going First -> Turn 4 elder
+
+pass (2 runes)
+herald of scales (4 runes)
+seraphic wyvern (6 runes start, channel to 8)
+drop elder for 10 b/c herald discount (10 runes start, channel to 8 from seraphic after elder)
+
+Going Second -> Turn 4 elder (This works for going 1st too, but it will happen Turn 5 instead)
+
+3 drop (3 runes)
+5 drop dragon or minotaur (5 runes, channel to 6)
+seraphic wyvern (8 runes, channel to 10)
+elder dragon (12 runes, channel back to 10 from seraphic) 
+-> Its very safe to drop elder with seraphic on board, because getting star crossed still means you can drop elder again the next turn
+
+Battlefields: Blind = Dragon's Roost, 1st = Sigil of the Storm, 2nd = Vilemaw's Lair
+
+SIDEBOARD
+10/10
+2X
+Avalanche
+5
+1X
+Brittle Steel
+2
+2X
+Decree of Strength
+1
+1X
+Falling Star
+2
+1X
+Ferrous Forerunner
+6
+·
+6
+1X
+Repulse
+1
+1X
+Thermo Beam
+5
+1X
+Unyielding Spirit
+1
+BATTLEFIELDS
+3/3
+1X
+Dragon Roost
+1X
+Forgotten Monument
+1X
+Sigil of the Storm
+RUNES
+12/12
+6X
+Body Rune
+6X
+Fury Rune
+Buy this deck on TCGplayer
+Affiliate link · Prices updated Dec 11
+$289.89
+Comments
+
+0 total
+
+Sign in to like, clone, or comment.
+
+No comments yet.
+
+More Volibear, Relentless Storm decks
+See all
+Dragon Voli Set 4
+
+Volibear, Relentless Storm · Volibear, Furious
+
+Oct 24
+
+2136
+2,136 clones
+17
+likes
+0
+Comments
+Set 5 Volibear Dragons
+
+Volibear, Relentless Storm · Volibear, Furious
+
+by saucyboss · Nov 16
+
+384
+384 clones
+6
+likes
+0
+Comments
+Turn 3 elder /fast/endless mana glitch VOLI+Elder
+
+Volibear, Relentless Storm · Volibear, Furious
+
+by Gringo · Nov 29
+
+26
+26 clones
+0
+likes
+0
+Comments
+Volibear, DRAGONS
+
+DRAGONS, ALL THE DRAGONS use herald + gemdragon to spam out big bois
+
+by Ban Aurora · Dec 5
+
+7
+7 clones
+0
+likes
+0
+Comments
+Sloppy Bear Toppy v1.16 undefyable
+
+I EAT THE META
+
+by Soldog · Dec 7
+
+167
+167 clones
+2
+likes
+1
+Comments
+An Honest Day's Dragon
+
+Volibear, Relentless Storm · Volibear, Furious
+
+by Noremaksti · Dec 1
+
+14
+14 clones
+0
+likes
+0
+Comments
+
+RiftAtlas was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
+
+Patch Notes
+Legal Notice
+Privacy Policy
+Terms of Service
+Media Kit
+Contact

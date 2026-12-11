@@ -13,19 +13,20 @@ It does not bypass access controls. It checks robots.txt, waits between
 requests, and stops on 401/403/429 or bot-check pages.
 
 Install:
-    pip install playwright
+    pip install playwright datasets
     playwright install chromium
 
 Examples:
-    python fetch_decks.py --probe --cards cards.json
-    python fetch_decks.py --max-decks 50 --cards cards.json
+    python fetch_decks.py --probe --cards ./data/normalized/cards.jsonl
+    python fetch_decks.py --max-decks 50 --from-hf
     python fetch_decks.py --status
-    python fetch_decks.py --retry-empty --max-decks 50 --cards cards.json
+    python fetch_decks.py --retry-empty --max-decks 50
 
 Card catalog:
   --cards accepts either:
-    * JSON array: [{"id": "...", "name": "...", ...}, ...]
-    * JSONL: one card object per line
+    - JSON array: [{"id": "...", "name": "...", ...}, ...]
+    - JSONL: one card object per line (normalized or raw Wysme/riftbound-cards)
+  Or pass --from-hf to load directly from Wysme/riftbound-cards on HuggingFace.
 
 Edit UA to provide a real contact address before crawling.
 """
@@ -44,6 +45,7 @@ from urllib.parse import quote, urljoin, urlparse
 
 BASE = "https://riftatlas.com"
 LIST_URL = BASE + "/decks"
+HF_DATASET_ID = "Wysme/riftbound-cards"
 
 # RiftAtlas community deck detail URL pattern used by this crawler.
 DECK_LINK_RE = re.compile(r"^/decks/community/[^/?#]+/?$")
@@ -151,6 +153,15 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def clean_str(val):
+    if val is None:
+        return None
+    s = str(val).strip()
+    if not s or s.casefold() in {"null", "none", "nan"}:
+        return None
+    return s
+
+
 def norm(value):
     """Normalize names for tolerant matching while retaining canonical names."""
     value = str(value or "").casefold()
@@ -167,7 +178,6 @@ def read_json_or_jsonl(path):
         if isinstance(obj, list):
             return obj
         if isinstance(obj, dict):
-            # Also accept a wrapper such as {"cards": [...]}
             if isinstance(obj.get("cards"), list):
                 return obj["cards"]
             return [obj]
@@ -185,38 +195,65 @@ def read_json_or_jsonl(path):
     return records
 
 
-def load_card_catalog(path):
+def load_hf_cards(dataset_id=HF_DATASET_ID, split="train"):
+    """Load card records directly from HuggingFace datasets."""
+    from datasets import load_dataset
+
+    ds = load_dataset(dataset_id, split=split)
+    return [dict(row) for row in ds]
+
+
+def build_catalog_from_records(records):
+    """
+    Build lookup maps from normalized card records or raw HF dataset rows.
+    Supports both (id, name) and (card_code, full_name / name).
+    """
+    by_name = {}
+    by_id = {}
+
+    for card in records:
+        if not isinstance(card, dict):
+            continue
+        card_id = clean_str(card.get("id")) or clean_str(card.get("card_code"))
+        full_name = clean_str(card.get("full_name"))
+        base_name = clean_str(card.get("name"))
+        canonical_name = full_name or base_name
+        if not card_id or not canonical_name:
+            continue
+
+        canonical = {
+            "id": card_id,
+            "name": canonical_name,
+        }
+        by_id[canonical["id"]] = canonical
+
+        for candidate in (canonical_name, base_name, full_name):
+            if candidate and norm(candidate):
+                by_name.setdefault(norm(candidate), canonical)
+
+        for alias in card.get("aliases", []) or []:
+            alias_str = clean_str(alias)
+            if alias_str and norm(alias_str):
+                by_name.setdefault(norm(alias_str), canonical)
+
+    return by_name, by_id
+
+
+def load_card_catalog(path=None, from_hf=False):
     """
     Return:
       by_normalized_name: normalized name -> canonical card record
       by_id: card id -> canonical card record
     """
-    by_name = {}
-    by_id = {}
+    if from_hf:
+        records = load_hf_cards()
+        return build_catalog_from_records(records)
+
     if not path:
-        return by_name, by_id
+        return {}, {}
 
-    for card in read_json_or_jsonl(path):
-        if not isinstance(card, dict):
-            continue
-        card_id = card.get("id")
-        name = card.get("name")
-        if not card_id or not name:
-            continue
-
-        canonical = {
-            "id": str(card_id),
-            "name": str(name),
-        }
-        by_id[canonical["id"]] = canonical
-        by_name[norm(name)] = canonical
-
-        # Optional aliases can be supplied in the catalog.
-        for alias in card.get("aliases", []) or []:
-            if alias:
-                by_name[norm(alias)] = canonical
-
-    return by_name, by_id
+    records = read_json_or_jsonl(path)
+    return build_catalog_from_records(records)
 
 
 # ---------------------------------------------------------------- state ----
@@ -357,8 +394,6 @@ def parse_metadata(lines, url, raw_file, legend_filter=None):
         if idx + 1 < len(lines):
             metadata["title"] = lines[idx + 1]
 
-        # The page header follows the title. Stop at the first section/action
-        # content so we don't accidentally read metadata from recommendations.
         header = lines[idx + 2:idx + 18]
         for line in header:
             if line.startswith("by "):
@@ -374,8 +409,6 @@ def parse_metadata(lines, url, raw_file, legend_filter=None):
     except ValueError:
         pass
 
-    # Only inspect the current deck's header area. Do not inspect "More decks",
-    # where recommended decks have their own clone counts.
     boundary_candidates = [
         i for i, line in enumerate(lines)
         if line.casefold() in ("comments", "more decks", "more " + "decks")
@@ -424,8 +457,6 @@ def parse_sections(text, catalog_by_name):
             i += 1
             continue
 
-        # A quantity marker identifies a card row. The card name is the next
-        # nonempty line; subsequent cost/stat lines are ignored.
         quantity_match = QUANTITY_RE.match(line)
         if quantity_match and current_section and i + 1 < len(lines):
             count = int(quantity_match.group(1))
@@ -448,7 +479,6 @@ def parse_sections(text, catalog_by_name):
             i += 2
             continue
 
-        # End parsing deck contents before comments/recommendations/footer.
         if line.casefold() in ("comments", "more decks"):
             break
 
@@ -509,8 +539,11 @@ def main():
                         help="maximum NEW decks to fetch this run")
     parser.add_argument("--max-scrolls", type=int, default=5,
                         help="scroll passes per Legend filter")
-    parser.add_argument("--cards", required=True,
-                        help="card catalog JSON or JSONL with id and name fields")
+    parser.add_argument("--cards", default="./data/normalized/cards.jsonl",
+                        help="card catalog JSON or JSONL with id/card_code and "
+                             "name/full_name fields (default: ./data/normalized/cards.jsonl)")
+    parser.add_argument("--from-hf", action="store_true",
+                        help=f"load card catalog directly from {HF_DATASET_ID} via datasets")
     parser.add_argument("--legend", action="append", dest="legends",
                         help="only query this Legend slug; repeatable")
     parser.add_argument("--retry-empty", action="store_true",
@@ -535,9 +568,11 @@ def main():
         print(f"{len(state)} URLs remembered:", dict(counts) or "none")
         return
 
-    catalog_by_name, _ = load_card_catalog(args.cards)
+    catalog_by_name, _ = load_card_catalog(args.cards, from_hf=args.from_hf)
     if not catalog_by_name:
-        sys.exit("No usable cards found in catalog. Expected objects with id and name.")
+        sys.exit(
+            "No usable cards found in catalog. Expected objects with id/card_code and name/full_name."
+        )
 
     legends = args.legends or LEGENDS
     invalid = sorted(set(legends) - set(LEGENDS))
@@ -586,8 +621,6 @@ def main():
                 print("No new decks to fetch.")
                 return
 
-            # Append-only outputs. Existing records are retained; state prevents
-            # successfully fetched URLs from being fetched again.
             with DECKS_PATH.open("a", encoding="utf-8") as deck_out, \
                  SEQUENCES_PATH.open("a", encoding="utf-8") as seq_out:
 

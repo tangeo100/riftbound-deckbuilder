@@ -1,0 +1,231 @@
+Skip to main content
+RiftAtlas
+Use the up and down arrow keys to navigate suggestions, Enter to choose, and Escape to close.
+Ctrl K
+Advanced
+Cards
+Decks
+Events
+Sealed
+Play
+Contact
+Discord
+Follow us on X
+Dark mode
+EN
+简体中文
+FR
+한국어
+Metafy · Not connected
+Buy me a coffee
+Sign in
+Sign up
+Back to Decks
+Blasting through Lee Sin - Updated 11/23/2026
+
+by Meowy
+·
+Lee Sin
+·
+Updated Dec 10, 2026
+
+A fun hold deck with Lee Sin that focuses on buffing your mutated mouser to the moon with yuumi by his side.
+
+Play
+Save to my decks
+6
+1
+List
+Stats
+LEGEND
+1/1
+1X
+Lee Sin, Blind Monk
+CHAMPION
+1/1
+1X
+Lee Sin, Centered
+6
+·
+6
+MAIN DECK
+39/39
+2X
+Allay, Eager Admirer
+3
+·
+3
+2X
+Back Off
+3
+2X
+Battle Preparations
+2
+2X
+Caitlyn, Patrolling
+3
+·
+3
+2X
+Defy
+1
+2X
+Discipline
+2
+1X
+Emperor's Divide
+2
+3X
+Graves, Blasting Through
+5
+·
+4
+1X
+Heart of Dark Ice
+3
+2X
+Hunker Down
+1
+2X
+Hunting Blind
+4
+2X
+Hush
+1
+2X
+Irresistible Faefolk
+2
+·
+1
+3X
+Mutated Mouser
+2
+·
+1
+1X
+Onslaught
+4
+2X
+Portable Portal
+2
+2X
+Punch First
+1
+1X
+Rampage
+3
+2X
+Resonating Strike
+2
+1X
+Ruin Runner
+6
+·
+5
+2X
+Yuumi, Magical Cat
+3
+·
+1
+Guide
+
+Shout Outs:
+- Juking/AAron, it was a very close game of Blasting through Lee Sin vs my Test Riven 2 deck, he absolutely smashed me! Thanks for playing my deck :)
+
+How to play Blasting through Lee Sin:
+This deck is based on making use of Faefolk as much as possible. You need these core cards to make this deck work:
+1. Faefolk*, Mutated Mouser*, Yuumi*, Graves,* Caitlyn, Portable Portal
+(Asterisk indicates any of these cards in your opening hand is worth keeping)
+2. Doesn't do well into tempo decks like Azir or Orianna who just get free units every turn. Also struggles with Orange decks that run Rengar because we spend 2-3 turns setting up and the ambush screws us hard since they become the surprise defender and we become the attacker. The downside of Lee Sin is how slow he has to play in comparison to all the other decks with ambush, accelerate, or spells and units that avoid combat and nuke our units.
+
+2. Battlefields:
+2a. In Bo1 you want Amateur Recital because you can keep bouncing Faefolk to base and continually charm enemy units back into your Mouser/Yuumi/Graves combo
+2b. In Bo3 you want to start with Grove of the God-Willow and your main goal is to try to get a Mouser buffed and ready to defend with 4 might so you can hold and try to get some draw power. Once you have Mouser with a Yuumi or Graves on the field it will get increasingly harder for the enemy to try to conq as you stack bodies and beef up the fort. When you buff Mouser, Graves, and Caitlyn, bring in Lee Sin to super charge your battlefield's might. You gain +3 might total from the buff and +2 from Lee Sin's ability. This will allow you to defend and snipe enemies on the other field. Portable Portal comes into play as your finisher, if you don't draw an Emperor's Divide, then portal will allow you to gank with everyone to try to secure the final point.
+Round 2 you want to use Amateur Recital, same reasonings as the Bo1
+Round 3 assuming we made it that far, Windswept Hillock is just good in general to gank with your entire team.
+
+
+3. Gears, Spells and supporting Units
+We have our basic spells like Defy, Discipline, Back Off and Charm but we don't need to run 3 copies of these spells. The new additions from RAD help support this deck a lot because having a 6 might (9 with Heart of Dark Ice) Caitlyn and then being able to snipe multiple times with Hunker Down is very strong. I take 2 Battle Preparations because generally speaking you should have at least 1 gear on your side and +2 might and re-readying 2 runes allows for more potential tricks. Generally I close out games by using Punch First on Graves and just nuking the entire enemy field. Nidalee and Vilemaw are good for additional draws on winning combat (abusing Faefolk on Recital) and holding (Vilemaw on Grove for double draws). Always hold your 1 Hush in case we have to deal with a Yi/Kha/Rengar Punch First, Time Warp or some other annoying cheese spell.
+
+Update 11/21/2026: 
+I decided that we needed some draw power so I added 2 Blossoming Dreamroot because we just get a free draw every combat when we have the Graves and Faefolk combo going on. I also added 2 Hunting Blind because we can get a free charm into our battlefield and it gives our units Shield 2 so it makes our Graves and Mutated Mouser even more annoying to deal with (funny if you manage to have both Hunting Blind to give +4 shield). I removed both Trinity Force because it's just too expensive to use effectively and sideboarded 2 Nidalee with Ruin Runner to deal with Blue/Red/Yellow/Purple domains.
+Update 11/23/2026:
+Sometimes you may end up in an awkward spot trying to close out the game when you just don't have the lethal damage with Graves. My solution was to add 1 Rampage to remove an initial threat, giving yourself +2 might and 1 Onslaught since we can flow it later in the game (our opponent will forget we have it in the trash). Next we add aids with 1 Elder Dragon, realistically this card is going to be almost impossible to bring out unless you have perfect conditions. Depending on who you are facing it is swappable with Vilemaw, but at the moment it is in the main deck as a last resort. However ganking with Graves and ambushing with Vilemaw is still just as scary! So play what you think is best.
+
+4. Sideboard:
+If we are facing something annoying like a Kai'sa or anything with kill/removal spells, then having Alpha Wildclaw or Allay helps us greatly by forcing them to pay deflect or being unable to choose our units with less might (Replace Nidalee or Blossoming Dreamroot with either unit(s).); Alternatively you could have Ruin Runner be your hold unit and protect it at all cost. Repulse can also be swapped with either 1 Graves, Hunker Down or Faefolk. This works great if you want to fit 2 Repulse into the deck to prevent damage spells you can't counter with Defy or in extreme cases stopping Elder Dragon's 1 damage on play from killing a unit at a Battlefield.
+
+5. Tips:
+- Don't be afraid to sacrifice units. Do what you can to force them to use spells or reveal their hidden.
+- In any event where the game is close and you need to conq for the win or lose on their hold, assuming you have the Portable Portal and Graves setup ready. Accelerate your Lee Sin and send him in solo to make the enemy blow their hiddens or spells. It's ok to commit some resources to make Lee Sin more threatening so they forget about the gank ready Graves. This gives you a safer options to conq vs being hit with Star-Crossed, Rebuke, Back Off, Bedeviling Stranger when trying to gank with Graves.
+
+SIDEBOARD
+9/10
+1X
+Alpha Wildclaw
+6
+·
+7
+2X
+Blossoming Dreamroot
+2
+1X
+Elder Dragon
+12
+·
+10
+2X
+Nidalee, Cat Form
+3
+·
+4
+2X
+Repulse
+1
+1X
+Vilemaw
+8
+·
+8
+BATTLEFIELDS
+3/3
+1X
+Amateur Recital
+1X
+Grove of the God-Willow
+1X
+Windswept Hillock
+RUNES
+12/12
+5X
+Body Rune
+7X
+Calm Rune
+Buy this deck on TCGplayer
+Affiliate link · Prices updated Dec 11
+$63.59
+Comments
+
+1 total
+
+Sign in to like, clone, or comment.
+
+M
+
+Mlem
+Nov 17, 2026
+
+Pretty good deck, I went 2-1 with this deck at the last 3 Nexus Nights I've gone to
+
+More Lee Sin, Blind Monk decks
+See all
+
+RiftAtlas was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
+
+Patch Notes
+Legal Notice
+Privacy Policy
+Terms of Service
+Media Kit
+Contact
