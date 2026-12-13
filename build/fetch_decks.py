@@ -432,19 +432,23 @@ SINGLE_CARD_SECTIONS = {"legend", "champion"}
 PROGRESS_RE = re.compile(r"^\d+\s*/\s*\d+$")
 
 
-def resolve_card(scraped_name, section, catalog_by_name):
+def resolve_card(scraped_name, section, catalog_by_name, legend_alias=None):
     """Resolve a scraped name to a catalog card.
 
     Returns (card, how, candidates). Exact (normalized) match first. In the
-    Legend section the page may show a short name such as "Ahri"; that is
-    accepted only when exactly one Legend card starts with it, and a hit on a
-    non-Legend card is never accepted there. Never guesses between several.
+    Legend section the page may show the title alone, the champion alone, or
+    "Champion, Title": the Legend table's aliases cover those, and a hit on a
+    non-Legend card is never accepted there. As a last resort a short name is
+    accepted when exactly one Legend starts with it. Never guesses between several.
     """
     key = norm(scraped_name)
     hit = catalog_by_name.get(key)
     if hit and not (section == "legend" and hit.get("type") not in ("legend", "")):
         return hit, "exact", []
     if section == "legend" and key:
+        entry = (legend_alias or {}).get(loose(scraped_name))
+        if entry:
+            return entry, "legend_alias", []
         legends = {
             c["id"]: c for c in catalog_by_name.values()
             if c.get("type") == "legend"
@@ -458,7 +462,7 @@ def resolve_card(scraped_name, section, catalog_by_name):
     return None, "no_match", []
 
 
-def parse_sections(text, catalog_by_name):
+def parse_sections(text, catalog_by_name, legend_table=None):
     """
     Parse the visible deck sections.
 
@@ -476,6 +480,7 @@ def parse_sections(text, catalog_by_name):
     scraped text, instead of being dropped.
     """
     lines = [line.strip() for line in text.splitlines() if line.strip()]
+    legend_alias = build_legend_alias_map(legend_table)
     sections = {
         "legend": [],
         "champion": [],
@@ -488,7 +493,8 @@ def parse_sections(text, catalog_by_name):
     current_section = None
 
     def add(section, scraped_name, count):
-        card, how, candidates = resolve_card(scraped_name, section, catalog_by_name)
+        card, how, candidates = resolve_card(
+            scraped_name, section, catalog_by_name, legend_alias)
         if card:
             entry = {"id": card["id"], "name": card["name"], "count": count}
             if how != "exact":
@@ -518,7 +524,8 @@ def parse_sections(text, catalog_by_name):
                     j += 1
                 if window and not any(QUANTITY_RE.match(text_) for _, text_ in window):
                     for pos, candidate in window:
-                        card, _, _ = resolve_card(candidate, section, catalog_by_name)
+                        card, _, _ = resolve_card(
+                            candidate, section, catalog_by_name, legend_alias)
                         if card:
                             add(section, candidate, 1)
                             i = pos + 1
@@ -589,11 +596,24 @@ def loose(value):
     return re.sub(r"[^a-z0-9]+", "", str(value or "").casefold())
 
 
-def resolve_legend_table(catalog_by_name, slugs=None):
-    """Resolve each slug's expected card name against the catalog.
+def legend_aliases(expected):
+    """[full name, title, champion] for "Champion, Title"; just [full] otherwise.
 
-    Returns (table, unresolved):
-      table:      slug -> {"id", "name"} using the catalog's own id and name
+    The catalog names Legend cards by title alone ("Daughter of the Void"), so
+    the title is what usually matches.
+    """
+    champion, sep, title = expected.partition(", ")
+    return [expected, title, champion] if sep else [expected]
+
+
+def resolve_legend_table(catalog_by_name, slugs=None):
+    """Resolve each slug's expected card against the catalog.
+
+    Tries the full name, then the title, then the champion name (only when no
+    other Legend shares it, e.g. the two Master Yi Legends). Returns
+    (table, unresolved):
+      table:      slug -> {"id", "name", "aliases", "scan_aliases"} using the
+                  catalog's own id and name
       unresolved: slug -> {"expected", "closest": [catalog names]}
     """
     cards = {c["id"]: c for c in catalog_by_name.values()}
@@ -602,33 +622,72 @@ def resolve_legend_table(catalog_by_name, slugs=None):
     by_loose = {}
     for card in pool:
         by_loose.setdefault(loose(card["name"]), card)
+    # Starter-deck printings are named "<Title>, Starter"; also reach them as
+    # "<Title>" unless a card with that exact name exists.
+    for card in pool:
+        base = re.sub(r",\s*starter$", "", card["name"], flags=re.IGNORECASE)
+        if base != card["name"]:
+            by_loose.setdefault(loose(base), card)
+
+    owners = {}
+    for slug, expected in LEGENDS.items():
+        for alias in legend_aliases(expected):
+            owners.setdefault(loose(alias), set()).add(slug)
 
     table, unresolved = {}, {}
     for slug in (slugs or LEGENDS):
         expected = LEGENDS[slug]
-        hit = by_loose.get(loose(expected))
+        names = legend_aliases(expected)
+        own = [a for a in names if owners[loose(a)] == {slug}]
+        hit = next((by_loose[loose(a)] for a in own if loose(a) in by_loose), None)
         if hit:
-            table[slug] = {"id": hit["id"], "name": hit["name"]}
+            champion = names[2] if len(names) == 3 else None
+            table[slug] = {
+                "id": hit["id"],
+                "name": hit["name"],
+                "aliases": own,
+                "scan_aliases": [a for a in own if a != champion],
+            }
         else:
-            near = difflib.get_close_matches(loose(expected), list(by_loose), n=3, cutoff=0.6)
+            near = []
+            for alias in names[:2]:
+                for n in difflib.get_close_matches(loose(alias), list(by_loose), n=3, cutoff=0.6):
+                    if n not in near:
+                        near.append(n)
             unresolved[slug] = {
                 "expected": expected,
-                "closest": [by_loose[n]["name"] for n in near],
+                "closest": [by_loose[n]["name"] for n in near[:3]],
             }
     return table, unresolved
 
 
-def scan_page_for_legend(raw_text, legend_table):
-    """Find a Legend name shown as a whole line above the comments section.
+def build_legend_alias_map(legend_table):
+    """loose(alias) -> {"id", "name"}, for the Legend section of a page."""
+    alias_map = {}
+    for entry in (legend_table or {}).values():
+        for alias in entry.get("aliases", []):
+            alias_map.setdefault(loose(alias), {"id": entry["id"], "name": entry["name"]})
+    return alias_map
 
-    Returns the table entry only when exactly one distinct Legend matches.
+
+def scan_page_for_legend(raw_text, legend_table):
+    """Find a Legend shown as a whole line in the page header area.
+
+    Only lines before the first non-Legend section header are scanned, so a
+    deck card that happens to share a Legend's title can't match. Returns the
+    table entry only when exactly one distinct Legend matches.
     """
-    by_loose = {loose(entry["name"]): entry for entry in legend_table.values()}
+    by_loose = {}
+    for entry in (legend_table or {}).values():
+        for alias in entry.get("scan_aliases", []):
+            by_loose.setdefault(loose(alias), entry)
     lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
-    stop = next(
-        (i for i, line in enumerate(lines) if line.casefold() in ("comments", "more decks")),
-        min(len(lines), 80),
-    )
+    stop = min(len(lines), 40)
+    for i, line in enumerate(lines):
+        section = SECTION_NAMES.get(line.upper())
+        if section and section != "legend":
+            stop = i
+            break
     found = {}
     for line in lines[:stop]:
         entry = by_loose.get(loose(line))
@@ -664,9 +723,11 @@ def reconcile_legend(deck, raw_text, filters, legend_table):
     if not deck["legend"] and table:
         scanned = scan_page_for_legend(raw_text, table)
         if scanned:
-            deck["legend"] = [{**scanned, "count": 1, "match": "page_scan"}]
+            deck["legend"] = [{"id": scanned["id"], "name": scanned["name"],
+                               "count": 1, "match": "page_scan"}]
     if not deck["legend"] and expected:
-        deck["legend"] = [{**expected, "count": 1, "match": "legend_filter"}]
+        deck["legend"] = [{"id": expected["id"], "name": expected["name"],
+                           "count": 1, "match": "legend_filter"}]
 
     got = [card["id"] for card in deck["legend"]]
     how = deck["legend"][0].get("match") if deck["legend"] else None
@@ -701,7 +762,7 @@ def reconcile_legend(deck, raw_text, filters, legend_table):
 def build_deck(url, raw_file, raw_text, catalog_by_name, legend_filters=None, legend_table=None):
     lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
     metadata = parse_metadata(lines, url, raw_file)
-    sections, unknown_cards = parse_sections(raw_text, catalog_by_name)
+    sections, unknown_cards = parse_sections(raw_text, catalog_by_name, legend_table)
     deck = {**metadata, **sections, "unknown_cards": unknown_cards}
     reconcile_legend(deck, raw_text, legend_filters, legend_table)
     return deck
@@ -817,9 +878,26 @@ def main():
     if unresolved:
         print(f"{len(unresolved)} of {len(LEGENDS)} Legend names do not resolve "
               "against the card catalog:", file=sys.stderr)
+        catalog_legends = sorted({
+            c["name"] for c in {c["id"]: c for c in catalog_by_name.values()}.values()
+            if c.get("type") == "legend"
+        })
+        print(f"Catalog has {len(catalog_legends)} Legend cards"
+              + (f", e.g. {catalog_legends[:5]}" if catalog_legends else
+                 " (no cards with type 'legend'; check the card catalog)"),
+              file=sys.stderr)
         for slug, info in unresolved.items():
             print(f"  {slug}: expected {info['expected']!r}; "
                   f"closest: {info['closest'] or 'none'}", file=sys.stderr)
+
+    claimed = {entry["id"] for entry in legend_table.values()}
+    unclaimed = sorted({
+        c["name"] for c in {c["id"]: c for c in catalog_by_name.values()}.values()
+        if c.get("type") == "legend" and c["id"] not in claimed
+    })
+    if unclaimed:
+        print(f"{len(unclaimed)} Legend cards in the catalog have no entry in LEGENDS "
+              f"(new printings?): {unclaimed}", file=sys.stderr)
 
     if args.reparse:
         reparse(catalog_by_name, legend_table)
