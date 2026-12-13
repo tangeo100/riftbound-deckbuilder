@@ -146,8 +146,8 @@ Mind Rune
 8X
 Order Rune
 Buy this deck on TCGplayer
-Affiliate link · Prices updated Dec 11
-$154.92
+Affiliate link · Prices updated Dec 13
+$157.71
 Comments
 
 0 total
@@ -164,9 +164,9 @@ LeBlanc, Deceiver · LeBlanc, Everywhere at Once
 
 Dec 11
 
-2032
-2,032 clones
-8
+2081
+2,081 clones
+11
 likes
 0
 Comments
@@ -176,9 +176,21 @@ LeBlanc, Deceiver · LeBlanc, Fragmented
 
 by Imile · Dec 4
 
-301
-301 clones
-3
+311
+311 clones
+4
+likes
+0
+Comments
+LeBlanc, Everywhere at Once (Temporary)
+
+Leblanc temporary synergy
+
+by Blondinet · Dec 12
+
+7
+7 clones
+0
 likes
 0
 Comments
@@ -188,20 +200,8 @@ non hook test
 
 by river · Nov 28
 
-20
-20 clones
-0
-likes
-0
-Comments
-LeBlanc, Everywhere at Once (Temporary)
-
-Leblanc temporary synergy
-
-by Blondinet · Dec 11
-
-4
-4 clones
+21
+21 clones
 0
 likes
 0
@@ -212,20 +212,20 @@ LeBlanc, Deceiver · LeBlanc, Fragmented
 
 Nov 27
 
-33
-33 clones
+35
+35 clones
 0
 likes
 0
 Comments
-LBDK
+LeBlanc, Everywhere at Once / LeBlanc, Deceiver
 
-LeBlanc, Deceiver · LeBlanc, Fragmented
+LeBlanc, Deceiver · LeBlanc, Everywhere at Once
 
-Dec 4
+Nov 16
 
-40
-40 clones
+168
+168 clones
 0
 likes
 0

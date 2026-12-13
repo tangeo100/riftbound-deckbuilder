@@ -27,11 +27,11 @@ by bootowsky
 ·
 Evelynn
 ·
-Updated Nov 29, 2026
+Updated Dec 11, 2026
 
 MY Evelynn
 
-75% like Elijah San Juan's #2 list at Riftbound Showdown Manila 2026
+78% like Elijah San Juan's #2 list at Riftbound Showdown Manila 2026
 Play
 Save to my decks
 0
@@ -54,7 +54,7 @@ MAIN DECK
 1X
 Abandon
 2
-2X
+3X
 Bedeviling Stranger
 2
 ·
@@ -62,33 +62,17 @@ Bedeviling Stranger
 2X
 Boots of Swiftness
 3
-3X
+2X
 Edge of Night
 3
-1X
-Evelynn, Entrancing
-2
-·
-2
-3X
-Gutter Guardian
-3
-·
-3
-1X
-Hard Bargain
-2
 2X
 Hold 'Em
 3
-1X
-K'Sante, Courageous
-5
+3X
+Kinkou Initiate
+3
 ·
-4
-1X
-Last Caress
-2
+3
 3X
 Momentary Companion
 4
@@ -98,11 +82,13 @@ Momentary Companion
 Punch First
 1
 3X
+Pyke, Returned
+3
+·
+3
+3X
 Rampage
 3
-1X
-Rebuke
-2
 3X
 Reckless Innovator
 3
@@ -113,12 +99,12 @@ Rengar, Trophy Hunter
 5
 ·
 6
-1X
-Sabotage
-1
 2X
 Star-Crossed
 3
+3X
+Switcheroo
+2
 2X
 The Good Stuff
 3
@@ -132,7 +118,7 @@ SIDEBOARD
 3X
 An Offer You Can't Refuse
 2
-3X
+2X
 Angler Beast
 5
 ·
@@ -140,12 +126,14 @@ Angler Beast
 2X
 Decree of Strength
 1
+2X
+Graves, Blasting Through
+5
+·
+4
 1X
 Hard Bargain
 2
-1X
-Star-Crossed
-3
 BATTLEFIELDS
 3/3
 1X
@@ -161,8 +149,8 @@ Body Rune
 6X
 Chaos Rune
 Buy this deck on TCGplayer
-Affiliate link · Prices updated Dec 11
-$216.54
+Affiliate link · Prices updated Dec 13
+$228.71
 Comments
 
 0 total
@@ -177,11 +165,11 @@ Hold Evelynn (Guide)
 
 Evelynn, Agony's Embrace · Evelynn, Entrancing
 
-by David Choi · Dec 11
+by David Choi · Dec 12
 
-582
-582 clones
-7
+611
+611 clones
+8
 likes
 1
 Comments
@@ -191,9 +179,9 @@ Evelynn, Agony's Embrace · Evelynn, Entrancing
 
 by swiss · Oct 7
 
-4902
-4,902 clones
-41
+4907
+4,907 clones
+42
 likes
 0
 Comments
@@ -203,8 +191,8 @@ Evelynn precon for tuning
 
 by EagleSyllo · Oct 23
 
-364
-364 clones
+370
+370 clones
 0
 likes
 0
@@ -215,9 +203,9 @@ Evelynn, Agony's Embrace · Evelynn, Entrancing
 
 by M · Nov 30
 
-46
-46 clones
-1
+54
+54 clones
+2
 likes
 0
 Comments
@@ -227,20 +215,20 @@ Evelynn, Agony's Embrace · Evelynn, in Control
 
 by Evelynn Spiderlings · Oct 3
 
-994
-994 clones
+999
+999 clones
 12
 likes
 0
 Comments
-Evelynn Budget
+Eve Preset Deck
 
 Evelynn, Agony's Embrace · Evelynn, Entrancing
 
-by Grungle · Dec 2
+by Hawkson · Nov 25
 
-5
-5 clones
+12
+12 clones
 0
 likes
 0

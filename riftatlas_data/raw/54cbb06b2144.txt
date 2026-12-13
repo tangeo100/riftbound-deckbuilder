@@ -21,7 +21,7 @@ Buy me a coffee
 Sign in
 Sign up
 Back to Decks
-Blasting through Lee Sin - Updated 11/23/2026
+Blasting through Lee Sin - Updated 12/11/2026
 
 by Meowy
 ·
@@ -152,6 +152,8 @@ Update 11/21/2026: 
 I decided that we needed some draw power so I added 2 Blossoming Dreamroot because we just get a free draw every combat when we have the Graves and Faefolk combo going on. I also added 2 Hunting Blind because we can get a free charm into our battlefield and it gives our units Shield 2 so it makes our Graves and Mutated Mouser even more annoying to deal with (funny if you manage to have both Hunting Blind to give +4 shield). I removed both Trinity Force because it's just too expensive to use effectively and sideboarded 2 Nidalee with Ruin Runner to deal with Blue/Red/Yellow/Purple domains.
 Update 11/23/2026:
 Sometimes you may end up in an awkward spot trying to close out the game when you just don't have the lethal damage with Graves. My solution was to add 1 Rampage to remove an initial threat, giving yourself +2 might and 1 Onslaught since we can flow it later in the game (our opponent will forget we have it in the trash). Next we add aids with 1 Elder Dragon, realistically this card is going to be almost impossible to bring out unless you have perfect conditions. Depending on who you are facing it is swappable with Vilemaw, but at the moment it is in the main deck as a last resort. However ganking with Graves and ambushing with Vilemaw is still just as scary! So play what you think is best.
+Update 12/11/2026:
+I have decided to add a nice trick with Resonating Strike. Placing Graves or another unit to a battlefield to defend sometimes isn't the best, especially when you have to deal with a ambush units like Rengar or Kha'Zix, playing or hiding Resonating Strike allows us to give our unit +2 might and drag it into our battlefield for a surprise ambush of our own. For this change to happen, I removed one Ruin Runner and sideboarded Vilemaw/Elder Dragon to fit our two cards in.
 
 4. Sideboard:
 If we are facing something annoying like a Kai'sa or anything with kill/removal spells, then having Alpha Wildclaw or Allay helps us greatly by forcing them to pay deflect or being unable to choose our units with less might (Replace Nidalee or Blossoming Dreamroot with either unit(s).); Alternatively you could have Ruin Runner be your hold unit and protect it at all cost. Repulse can also be swapped with either 1 Graves, Hunker Down or Faefolk. This works great if you want to fit 2 Repulse into the deck to prevent damage spells you can't counter with Defy or in extreme cases stopping Elder Dragon's 1 damage on play from killing a unit at a Battlefield.
@@ -203,8 +205,8 @@ Body Rune
 7X
 Calm Rune
 Buy this deck on TCGplayer
-Affiliate link · Prices updated Dec 11
-$63.59
+Affiliate link · Prices updated Dec 13
+$63.60
 Comments
 
 1 total

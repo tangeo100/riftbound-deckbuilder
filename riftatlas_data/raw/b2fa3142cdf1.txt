@@ -27,12 +27,12 @@ by David Choi
 ·
 Evelynn
 ·
-Updated Dec 10, 2026
+Updated Dec 11, 2026
 
-93% like Andre Ryan See's #1 list at Riftbound Showdown Manila 2026
+88% like Andre Ryan See's #1 list at Riftbound Showdown Manila 2026
 Play
 Save to my decks
-7
+8
 1
 List
 Stats
@@ -49,7 +49,7 @@ Evelynn, Entrancing
 2
 MAIN DECK
 39/39
-2X
+1X
 Bedeviling Stranger
 2
 ·
@@ -60,12 +60,12 @@ Boots of Swiftness
 2X
 Edge of Night
 3
-2X
+3X
 Ember Monk
 4
 ·
 4
-1X
+2X
 Evelynn, Entrancing
 2
 ·
@@ -91,19 +91,12 @@ Gutter Guardian
 3X
 Hold 'Em
 3
+1X
+Invert Timelines
+3
 2X
 K'Sante, Courageous
 5
-·
-4
-1X
-Mask Mother
-3
-·
-3
-1X
-Momentary Companion
-4
 ·
 4
 2X
@@ -122,13 +115,13 @@ Rengar, Trophy Hunter
 5
 ·
 6
-1X
+2X
 Star-Crossed
 3
 1X
 Switcheroo
 2
-2X
+1X
 The Good Stuff
 3
 2X
@@ -159,18 +152,18 @@ SIDEBOARD
 2X
 An Offer You Can't Refuse
 2
+1X
+Bedeviling Stranger
+2
+·
+2
 2X
 Decree of Strength
 1
-2X
-Graves, Blasting Through
-5
-·
-4
 1X
 Hard Bargain
 2
-1X
+2X
 Ruin Runner
 6
 ·
@@ -196,8 +189,8 @@ Body Rune
 6X
 Chaos Rune
 Buy this deck on TCGplayer
-Affiliate link · Prices updated Dec 11
-$239.19
+Affiliate link · Prices updated Dec 13
+$241.67
 Comments
 
 1 total
@@ -219,9 +212,9 @@ Evelynn, Agony's Embrace · Evelynn, Entrancing
 
 by swiss · Oct 7
 
-4902
-4,902 clones
-41
+4907
+4,907 clones
+42
 likes
 0
 Comments
@@ -231,8 +224,8 @@ Evelynn precon for tuning
 
 by EagleSyllo · Oct 23
 
-364
-364 clones
+370
+370 clones
 0
 likes
 0
@@ -243,9 +236,9 @@ Evelynn, Agony's Embrace · Evelynn, Entrancing
 
 by M · Nov 30
 
-46
-46 clones
-1
+54
+54 clones
+2
 likes
 0
 Comments
@@ -255,20 +248,20 @@ Evelynn, Agony's Embrace · Evelynn, in Control
 
 by Evelynn Spiderlings · Oct 3
 
-994
-994 clones
+999
+999 clones
 12
 likes
 0
 Comments
-Evelynn Budget
+Evelynn, Entrancing / Evelynn, Agony's Embrace
 
-Evelynn, Agony's Embrace · Evelynn, Entrancing
+MY Evelynn
 
-by Grungle · Dec 2
+by bootowsky · Dec 12
 
-5
-5 clones
+32
+32 clones
 0
 likes
 0
@@ -279,8 +272,8 @@ Evelynn, Agony's Embrace · Evelynn, Entrancing
 
 by Hawkson · Nov 25
 
-10
-10 clones
+12
+12 clones
 0
 likes
 0

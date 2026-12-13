@@ -224,6 +224,7 @@ def build_catalog_from_records(records):
         canonical = {
             "id": card_id,
             "name": canonical_name,
+            "type": (clean_str(card.get("type")) or clean_str(card.get("card_type")) or "").casefold(),
         }
         by_id[canonical["id"]] = canonical
 
@@ -422,19 +423,52 @@ def parse_metadata(lines, url, raw_file, legend_filter=None):
     return metadata
 
 
+SINGLE_CARD_SECTIONS = {"legend", "champion"}
+PROGRESS_RE = re.compile(r"^\d+\s*/\s*\d+$")
+
+
+def resolve_card(scraped_name, section, catalog_by_name):
+    """Resolve a scraped name to a catalog card.
+
+    Returns (card, how, candidates). Exact (normalized) match first. In the
+    Legend section the page may show a short name such as "Ahri"; that is
+    accepted only when exactly one Legend card starts with it, and a hit on a
+    non-Legend card is never accepted there. Never guesses between several.
+    """
+    key = norm(scraped_name)
+    hit = catalog_by_name.get(key)
+    if hit and not (section == "legend" and hit.get("type") not in ("legend", "")):
+        return hit, "exact", []
+    if section == "legend" and key:
+        legends = {
+            c["id"]: c for c in catalog_by_name.values()
+            if c.get("type") == "legend"
+        }
+        cands = [c for c in legends.values()
+                 if norm(c["name"]).startswith(key + " ")]
+        if len(cands) == 1:
+            return cands[0], "legend_prefix", []
+        return (None, "ambiguous" if cands else "no_match",
+                sorted(c["name"] for c in cands))
+    return None, "no_match", []
+
+
 def parse_sections(text, catalog_by_name):
     """
     Parse the visible deck sections.
 
-    RiftAtlas text pattern:
+    Counted entries look like:
         SECTION
         current/total
         3X
         Card Name
         cost / stats lines ...
 
-    Card names are resolved against the supplied catalog. Unmatched card
-    entries are retained in unknown_cards for review instead of being dropped.
+    Legend and Champion are single-card sections, and the page may show them
+    WITHOUT a "1X" line. For those, if no quantity line follows the header, the
+    first of the next few lines that resolves to a catalog card is taken as the
+    card (count 1). Unmatched entries are kept in unknown_cards, with the
+    scraped text, instead of being dropped.
     """
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     sections = {
@@ -448,6 +482,19 @@ def parse_sections(text, catalog_by_name):
     unknown_cards = []
     current_section = None
 
+    def add(section, scraped_name, count):
+        card, how, candidates = resolve_card(scraped_name, section, catalog_by_name)
+        if card:
+            entry = {"id": card["id"], "name": card["name"], "count": count}
+            if how != "exact":
+                entry["match"] = how
+            sections[section].append(entry)
+            return
+        unknown = {"section": section, "scraped_name": scraped_name, "count": count}
+        if candidates:
+            unknown["candidates"] = candidates
+        unknown_cards.append(unknown)
+
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -455,27 +502,34 @@ def parse_sections(text, catalog_by_name):
         if section:
             current_section = section
             i += 1
+
+            if section in SINGLE_CARD_SECTIONS:
+                window = []
+                j = i
+                while (j < len(lines) and len(window) < 4
+                       and not SECTION_NAMES.get(lines[j].upper())):
+                    if not PROGRESS_RE.match(lines[j]):
+                        window.append((j, lines[j]))
+                    j += 1
+                if window and not any(QUANTITY_RE.match(text_) for _, text_ in window):
+                    for pos, candidate in window:
+                        card, _, _ = resolve_card(candidate, section, catalog_by_name)
+                        if card:
+                            add(section, candidate, 1)
+                            i = pos + 1
+                            break
+                    else:
+                        unknown_cards.append({
+                            "section": section,
+                            "scraped_name": window[0][1],
+                            "count": 1,
+                            "reason": "no quantity line and no catalog match",
+                        })
             continue
 
         quantity_match = QUANTITY_RE.match(line)
         if quantity_match and current_section and i + 1 < len(lines):
-            count = int(quantity_match.group(1))
-            scraped_name = lines[i + 1].strip()
-            matched = catalog_by_name.get(norm(scraped_name))
-
-            if matched:
-                sections[current_section].append({
-                    "id": matched["id"],
-                    "name": matched["name"],
-                    "count": count,
-                })
-            else:
-                unknown_cards.append({
-                    "section": current_section,
-                    "scraped_name": scraped_name,
-                    "count": count,
-                })
-
+            add(current_section, lines[i + 1].strip(), int(quantity_match.group(1)))
             i += 2
             continue
 
@@ -525,6 +579,65 @@ def validate_deck(deck):
     return "ok" if not issues else ";".join(issues)
 
 
+def build_deck(url, raw_file, raw_text, catalog_by_name, legend_filter=None):
+    lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
+    metadata = parse_metadata(lines, url, raw_file, legend_filter)
+    sections, unknown_cards = parse_sections(raw_text, catalog_by_name)
+    deck = {**metadata, **sections, "unknown_cards": unknown_cards}
+    deck["parse_status"] = validate_deck(deck)
+    deck["card_count_total"] = sum(
+        card["count"] for field in sections.values() for card in field
+    )
+    return deck
+
+
+def reparse(catalog_by_name):
+    """Re-parse saved pages in riftatlas_data/raw with no network access.
+
+    Reads decks.jsonl, writes decks.reparsed.jsonl and
+    training_sequences.reparsed.jsonl next to it, and leaves the originals alone.
+    """
+    if not DECKS_PATH.exists():
+        sys.exit("No decks.jsonl to reparse.")
+    out_decks = OUT_DIR / "decks.reparsed.jsonl"
+    out_seqs = OUT_DIR / "training_sequences.reparsed.jsonl"
+    total = missing_raw = with_legend = 0
+    statuses = Counter()
+
+    with DECKS_PATH.open(encoding="utf-8") as src, \
+         out_decks.open("w", encoding="utf-8") as deck_f, \
+         out_seqs.open("w", encoding="utf-8") as seq_f:
+        for line in src:
+            try:
+                old = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            raw_file = old.get("raw_file")
+            raw_path = OUT_DIR / raw_file if raw_file else None
+            if not raw_path or not raw_path.exists():
+                missing_raw += 1
+                continue
+            deck = build_deck(
+                old["url"], raw_file, raw_path.read_text(encoding="utf-8"),
+                catalog_by_name, old.get("legend_filter"),
+            )
+            deck_f.write(json.dumps(deck, ensure_ascii=False) + "\n")
+            seq_f.write(json.dumps({
+                "url": deck["url"],
+                "sequence": make_training_sequence(deck),
+                "parse_status": deck["parse_status"],
+            }, ensure_ascii=False) + "\n")
+            total += 1
+            with_legend += bool(deck["legend"])
+            statuses[deck["parse_status"]] += 1
+
+    print(f"Reparsed {total} decks ({missing_raw} skipped: raw page missing); "
+          f"{with_legend} have a Legend.")
+    for status, n in statuses.most_common(8):
+        print(f"  {n:5}  {status}")
+    print(f"Wrote {out_decks} and {out_seqs}; originals untouched.")
+
+
 # ------------------------------------------------------------------- main --
 
 def main():
@@ -552,6 +665,9 @@ def main():
                         help="retry URLs previously marked error")
     parser.add_argument("--delay", type=float, default=DELAY,
                         help="minimum seconds between page requests")
+    parser.add_argument("--reparse", action="store_true",
+                        help="re-parse saved pages in riftatlas_data/raw "
+                             "(no network) into *.reparsed.jsonl files")
     args = parser.parse_args()
 
     if args.max_decks < 0:
@@ -573,6 +689,10 @@ def main():
         sys.exit(
             "No usable cards found in catalog. Expected objects with id/card_code and name/full_name."
         )
+
+    if args.reparse:
+        reparse(catalog_by_name)
+        return
 
     legends = args.legends or LEGENDS
     invalid = sorted(set(legends) - set(LEGENDS))
@@ -646,25 +766,10 @@ def main():
                     raw_path = RAW_DIR / raw_name
                     raw_path.write_text(raw_text, encoding="utf-8")
 
-                    lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
-                    metadata = parse_metadata(
-                        lines, url, f"raw/{raw_name}"
+                    deck = build_deck(
+                        url, f"raw/{raw_name}", raw_text, catalog_by_name
                     )
-                    sections, unknown_cards = parse_sections(
-                        raw_text, catalog_by_name
-                    )
-
-                    deck = {
-                        **metadata,
-                        **sections,
-                        "unknown_cards": unknown_cards,
-                    }
-                    deck["parse_status"] = validate_deck(deck)
-                    deck["card_count_total"] = sum(
-                        card["count"]
-                        for field in sections.values()
-                        for card in field
-                    )
+                    unknown_cards = deck["unknown_cards"]
 
                     deck_out.write(json.dumps(deck, ensure_ascii=False) + "\n")
                     deck_out.flush()
@@ -689,6 +794,8 @@ def main():
                         f"{len(unknown_cards)} unknown entries; "
                         f"status={deck['parse_status']}"
                     )
+                    for unk in unknown_cards[:5]:
+                        print(f"    unknown [{unk['section']}]: {unk['scraped_name']!r}")
 
         except Blocked as exc:
             print("BLOCKED:", exc, file=sys.stderr)
