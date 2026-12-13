@@ -32,6 +32,7 @@ Edit UA to provide a real contact address before crawling.
 """
 
 import argparse
+import difflib
 import hashlib
 import json
 import re
@@ -81,68 +82,70 @@ SECTION_NAMES = {
     "RUNES": "runes",
 }
 
-# One entry per printed Legend card. Master Yi has two distinct Legends.
-# The query slugs are based on the RiftAtlas Legend filter naming convention.
-LEGENDS = [
-    "kai-sa-daughter-of-the-void",
-    "volibear-relentless-storm",
-    "jinx-loose-cannon",
-    "darius-hand-of-noxus",
-    "ahri-nine-tailed-fox",
-    "lee-sin-blind-monk",
-    "yasuo-unforgiven",
-    "leona-radiant-dawn",
-    "teemo-swift-scout",
-    "viktor-herald-of-the-arcane",
-    "miss-fortune-bounty-hunter",
-    "sett-the-boss",
-    "annie-dark-child",
-    "master-yi-wuju-bladesman",
-    "lux-lady-of-luminosity",
-    "garen-might-of-demacia",
-    "rumble-mechanized-menace",
-    "lucian-purifier",
-    "draven-glorious-executioner",
-    "rek-sai-void-burrower",
-    "ornn-fire-below-the-mountain",
-    "jax-grandmaster-at-arms",
-    "irelia-blade-dancer",
-    "azir-emperor-of-the-sands",
-    "ezreal-prodigal-explorer",
-    "renata-glasc-chem-baroness",
-    "sivir-battle-mistress",
-    "fiora-grand-duelist",
-    "jhin-virtuoso",
-    "rengar-pridestalker",
-    "pyke-bloodharbor-ripper",
-    "vi-piltover-enforcer",
-    "lillia-bashful-bloom",
-    "master-yi-wuju-master",
-    "vex-gloomist",
-    "ivern-green-father",
-    "diana-scorn-of-the-moon",
-    "leblanc-deceiver",
-    "kha-zix-voidreaver",
-    "poppy-keeper-of-the-hammer",
-    "akali-rogue-assassin",
-    "renekton-butcher-of-the-sands",
-    "zed-master-of-shadows",
-    "nasus-curator-of-the-sands",
-    "shen-eye-of-twilight",
-    "jayce-defender-of-tomorrow",
-    "mel-souls-reflection",
-    "ambessa-matriarch-of-war",
-    "kennen-heart-of-the-tempest",
-    "ekko-boy-who-shattered-time",
-    "ziggs-hexplosives-expert",
-    "mordekaiser-iron-revenant",
-    "orianna-lady-of-clockwork",
-    "k-sante-pride-of-nazumah",
-    "riven-the-exile",
-    "seraphine-starry-eyed-songstress",
-    "evelynn-agonys-embrace",
-    "jarvan-iv-exemplar-of-demacia",
-]
+# Legend slug -> expected card name. The slug is the value used with the site's
+# Legend filter. The names are checked against the card catalog at startup
+# (resolve_legend_table), so a typo is reported instead of silently losing a
+# Legend. Master Yi has two distinct Legends.
+LEGENDS = {
+    "kai-sa-daughter-of-the-void": "Kai'Sa, Daughter of the Void",
+    "volibear-relentless-storm": "Volibear, Relentless Storm",
+    "jinx-loose-cannon": "Jinx, Loose Cannon",
+    "darius-hand-of-noxus": "Darius, Hand of Noxus",
+    "ahri-nine-tailed-fox": "Ahri, Nine-Tailed Fox",
+    "lee-sin-blind-monk": "Lee Sin, Blind Monk",
+    "yasuo-unforgiven": "Yasuo, Unforgiven",
+    "leona-radiant-dawn": "Leona, Radiant Dawn",
+    "teemo-swift-scout": "Teemo, Swift Scout",
+    "viktor-herald-of-the-arcane": "Viktor, Herald of the Arcane",
+    "miss-fortune-bounty-hunter": "Miss Fortune, Bounty Hunter",
+    "sett-the-boss": "Sett, The Boss",
+    "annie-dark-child": "Annie, Dark Child",
+    "master-yi-wuju-bladesman": "Master Yi, Wuju Bladesman",
+    "lux-lady-of-luminosity": "Lux, Lady of Luminosity",
+    "garen-might-of-demacia": "Garen, Might of Demacia",
+    "rumble-mechanized-menace": "Rumble, Mechanized Menace",
+    "lucian-purifier": "Lucian, Purifier",
+    "draven-glorious-executioner": "Draven, Glorious Executioner",
+    "rek-sai-void-burrower": "Rek'Sai, Void Burrower",
+    "ornn-fire-below-the-mountain": "Ornn, Fire Below the Mountain",
+    "jax-grandmaster-at-arms": "Jax, Grandmaster at Arms",
+    "irelia-blade-dancer": "Irelia, Blade Dancer",
+    "azir-emperor-of-the-sands": "Azir, Emperor of the Sands",
+    "ezreal-prodigal-explorer": "Ezreal, Prodigal Explorer",
+    "renata-glasc-chem-baroness": "Renata Glasc, Chem-Baroness",
+    "sivir-battle-mistress": "Sivir, Battle Mistress",
+    "fiora-grand-duelist": "Fiora, Grand Duelist",
+    "jhin-virtuoso": "Jhin, Virtuoso",
+    "rengar-pridestalker": "Rengar, Pridestalker",
+    "pyke-bloodharbor-ripper": "Pyke, Bloodharbor Ripper",
+    "vi-piltover-enforcer": "Vi, Piltover Enforcer",
+    "lillia-bashful-bloom": "Lillia, Bashful Bloom",
+    "master-yi-wuju-master": "Master Yi, Wuju Master",
+    "vex-gloomist": "Vex, Gloomist",
+    "ivern-green-father": "Ivern, Green Father",
+    "diana-scorn-of-the-moon": "Diana, Scorn of the Moon",
+    "leblanc-deceiver": "LeBlanc, Deceiver",
+    "kha-zix-voidreaver": "Kha'Zix, Voidreaver",
+    "poppy-keeper-of-the-hammer": "Poppy, Keeper of the Hammer",
+    "akali-rogue-assassin": "Akali, Rogue Assassin",
+    "renekton-butcher-of-the-sands": "Renekton, Butcher of the Sands",
+    "zed-master-of-shadows": "Zed, Master of Shadows",
+    "nasus-curator-of-the-sands": "Nasus, Curator of the Sands",
+    "shen-eye-of-twilight": "Shen, Eye of Twilight",
+    "jayce-defender-of-tomorrow": "Jayce, Defender of Tomorrow",
+    "mel-souls-reflection": "Mel, Soul's Reflection",
+    "ambessa-matriarch-of-war": "Ambessa, Matriarch of War",
+    "kennen-heart-of-the-tempest": "Kennen, Heart of the Tempest",
+    "ekko-boy-who-shattered-time": "Ekko, Boy Who Shattered Time",
+    "ziggs-hexplosives-expert": "Ziggs, Hexplosives Expert",
+    "mordekaiser-iron-revenant": "Mordekaiser, Iron Revenant",
+    "orianna-lady-of-clockwork": "Orianna, Lady of Clockwork",
+    "k-sante-pride-of-nazumah": "K'Sante, Pride of Nazumah",
+    "riven-the-exile": "Riven, The Exile",
+    "seraphine-starry-eyed-songstress": "Seraphine, Starry-Eyed Songstress",
+    "evelynn-agonys-embrace": "Evelynn, Agony's Embrace",
+    "jarvan-iv-exemplar-of-demacia": "Jarvan IV, Exemplar of Demacia",
+}
 
 
 class Blocked(Exception):
@@ -369,12 +372,14 @@ def discover_for_legend(page, slug, max_scrolls, delay):
 
 
 def discover_all(page, legends, max_scrolls, delay):
-    all_links = set()
+    """Return {deck url: set of Legend slugs whose filter surfaced it}."""
+    found = {}
     for index, slug in enumerate(legends, 1):
         print(f"[Legend {index}/{len(legends)}] {slug}")
-        all_links.update(discover_for_legend(page, slug, max_scrolls, delay))
+        for url in discover_for_legend(page, slug, max_scrolls, delay):
+            found.setdefault(url, set()).add(slug)
         time.sleep(delay)
-    return sorted(all_links)
+    return found
 
 
 # --------------------------------------------------------------- parsing ---
@@ -579,30 +584,143 @@ def validate_deck(deck):
     return "ok" if not issues else ";".join(issues)
 
 
-def build_deck(url, raw_file, raw_text, catalog_by_name, legend_filter=None):
+def loose(value):
+    """Lowercase alphanumerics only, so apostrophes and hyphens don't matter."""
+    return re.sub(r"[^a-z0-9]+", "", str(value or "").casefold())
+
+
+def resolve_legend_table(catalog_by_name, slugs=None):
+    """Resolve each slug's expected card name against the catalog.
+
+    Returns (table, unresolved):
+      table:      slug -> {"id", "name"} using the catalog's own id and name
+      unresolved: slug -> {"expected", "closest": [catalog names]}
+    """
+    cards = {c["id"]: c for c in catalog_by_name.values()}
+    legends = [c for c in cards.values() if c.get("type") == "legend"]
+    pool = legends or list(cards.values())  # catalogs without a type column
+    by_loose = {}
+    for card in pool:
+        by_loose.setdefault(loose(card["name"]), card)
+
+    table, unresolved = {}, {}
+    for slug in (slugs or LEGENDS):
+        expected = LEGENDS[slug]
+        hit = by_loose.get(loose(expected))
+        if hit:
+            table[slug] = {"id": hit["id"], "name": hit["name"]}
+        else:
+            near = difflib.get_close_matches(loose(expected), list(by_loose), n=3, cutoff=0.6)
+            unresolved[slug] = {
+                "expected": expected,
+                "closest": [by_loose[n]["name"] for n in near],
+            }
+    return table, unresolved
+
+
+def scan_page_for_legend(raw_text, legend_table):
+    """Find a Legend name shown as a whole line above the comments section.
+
+    Returns the table entry only when exactly one distinct Legend matches.
+    """
+    by_loose = {loose(entry["name"]): entry for entry in legend_table.values()}
     lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
-    metadata = parse_metadata(lines, url, raw_file, legend_filter)
+    stop = next(
+        (i for i, line in enumerate(lines) if line.casefold() in ("comments", "more decks")),
+        min(len(lines), 80),
+    )
+    found = {}
+    for line in lines[:stop]:
+        entry = by_loose.get(loose(line))
+        if entry:
+            found[entry["id"]] = entry
+    return next(iter(found.values())) if len(found) == 1 else None
+
+
+def legend_debug(raw_text):
+    """What the page showed where the Legend should be, for diagnosis."""
+    lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
+    idx = next((i for i, line in enumerate(lines) if line.upper() == "LEGEND"), None)
+    if idx is None:
+        return {"header_found": False, "first_lines": lines[:25]}
+    return {"header_found": True, "lines_after_header": lines[idx + 1:idx + 7]}
+
+
+def reconcile_legend(deck, raw_text, filters, legend_table):
+    """Cross-check / fill the Legend using the expected-Legend table.
+
+    Order of trust: (1) what the page's LEGEND section parsed to, (2) a single
+    Legend name shown on the page, (3) the Legend filter that surfaced the deck,
+    used only when exactly one filter did (a deck can have only one Legend, so
+    appearing under several filters means the filter isn't narrowing results).
+    The page always wins over the filter; disagreement is flagged.
+    """
+    filters = sorted(filters or [])
+    deck["legend_filters"] = filters
+    deck["legend_filter"] = filters[0] if len(filters) == 1 else None
+    table = legend_table or {}
+    expected = table.get(deck["legend_filter"]) if deck["legend_filter"] else None
+
+    if not deck["legend"] and table:
+        scanned = scan_page_for_legend(raw_text, table)
+        if scanned:
+            deck["legend"] = [{**scanned, "count": 1, "match": "page_scan"}]
+    if not deck["legend"] and expected:
+        deck["legend"] = [{**expected, "count": 1, "match": "legend_filter"}]
+
+    got = [card["id"] for card in deck["legend"]]
+    how = deck["legend"][0].get("match") if deck["legend"] else None
+    if not got:
+        check = "none"
+    elif how == "legend_filter":
+        check = "filter_fallback"
+    elif expected:
+        check = "agree" if got == [expected["id"]] else "mismatch"
+    else:
+        check = "page_only"
+    deck["legend_check"] = check
+
+    if how in ("page_scan", "legend_filter"):
+        stray = [u for u in deck["unknown_cards"] if u["section"] == "legend"]
+        if stray:
+            deck["unknown_cards"] = [u for u in deck["unknown_cards"] if u["section"] != "legend"]
+            deck["legend_page_text"] = [u["scraped_name"] for u in stray]
+    if not deck["legend"]:
+        deck["legend_debug"] = legend_debug(raw_text)
+
+    sections = ("legend", "champion", "main_deck", "battlefields", "side_deck", "runes")
+    deck["card_count_total"] = sum(c["count"] for field in sections for c in deck[field])
+    deck["parse_status"] = validate_deck(deck)
+    if check == "mismatch":
+        deck["parse_status"] = (
+            "legend_mismatch" if deck["parse_status"] == "ok"
+            else deck["parse_status"] + ";legend_mismatch"
+        )
+
+
+def build_deck(url, raw_file, raw_text, catalog_by_name, legend_filters=None, legend_table=None):
+    lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
+    metadata = parse_metadata(lines, url, raw_file)
     sections, unknown_cards = parse_sections(raw_text, catalog_by_name)
     deck = {**metadata, **sections, "unknown_cards": unknown_cards}
-    deck["parse_status"] = validate_deck(deck)
-    deck["card_count_total"] = sum(
-        card["count"] for field in sections.values() for card in field
-    )
+    reconcile_legend(deck, raw_text, legend_filters, legend_table)
     return deck
 
 
-def reparse(catalog_by_name):
+def reparse(catalog_by_name, legend_table):
     """Re-parse saved pages in riftatlas_data/raw with no network access.
 
     Reads decks.jsonl, writes decks.reparsed.jsonl and
     training_sequences.reparsed.jsonl next to it, and leaves the originals alone.
+    Decks saved before legend filters were recorded have none, so they rely on
+    the page text alone.
     """
     if not DECKS_PATH.exists():
         sys.exit("No decks.jsonl to reparse.")
     out_decks = OUT_DIR / "decks.reparsed.jsonl"
     out_seqs = OUT_DIR / "training_sequences.reparsed.jsonl"
     total = missing_raw = with_legend = 0
-    statuses = Counter()
+    statuses, checks = Counter(), Counter()
 
     with DECKS_PATH.open(encoding="utf-8") as src, \
          out_decks.open("w", encoding="utf-8") as deck_f, \
@@ -617,9 +735,12 @@ def reparse(catalog_by_name):
             if not raw_path or not raw_path.exists():
                 missing_raw += 1
                 continue
+            filters = old.get("legend_filters") or (
+                [old["legend_filter"]] if old.get("legend_filter") else []
+            )
             deck = build_deck(
                 old["url"], raw_file, raw_path.read_text(encoding="utf-8"),
-                catalog_by_name, old.get("legend_filter"),
+                catalog_by_name, filters, legend_table,
             )
             deck_f.write(json.dumps(deck, ensure_ascii=False) + "\n")
             seq_f.write(json.dumps({
@@ -630,9 +751,11 @@ def reparse(catalog_by_name):
             total += 1
             with_legend += bool(deck["legend"])
             statuses[deck["parse_status"]] += 1
+            checks[deck["legend_check"]] += 1
 
     print(f"Reparsed {total} decks ({missing_raw} skipped: raw page missing); "
           f"{with_legend} have a Legend.")
+    print("  legend_check:", dict(checks))
     for status, n in statuses.most_common(8):
         print(f"  {n:5}  {status}")
     print(f"Wrote {out_decks} and {out_seqs}; originals untouched.")
@@ -690,14 +813,27 @@ def main():
             "No usable cards found in catalog. Expected objects with id/card_code and name/full_name."
         )
 
+    legend_table, unresolved = resolve_legend_table(catalog_by_name)
+    if unresolved:
+        print(f"{len(unresolved)} of {len(LEGENDS)} Legend names do not resolve "
+              "against the card catalog:", file=sys.stderr)
+        for slug, info in unresolved.items():
+            print(f"  {slug}: expected {info['expected']!r}; "
+                  f"closest: {info['closest'] or 'none'}", file=sys.stderr)
+
     if args.reparse:
-        reparse(catalog_by_name)
+        reparse(catalog_by_name, legend_table)
         return
 
-    legends = args.legends or LEGENDS
+    legends = args.legends or list(LEGENDS)
     invalid = sorted(set(legends) - set(LEGENDS))
     if invalid:
         sys.exit("Unknown Legend slug(s): " + ", ".join(invalid))
+
+    blocking = [slug for slug in legends if slug in unresolved]
+    if blocking:
+        sys.exit("Fix these Legend names in LEGENDS (or the card catalog) before "
+                 "crawling: " + ", ".join(blocking))
 
     allowed, rp = robots_allows(LIST_URL)
     if not allowed:
@@ -718,7 +854,8 @@ def main():
         page = context.new_page()
 
         try:
-            links = discover_all(page, legends, args.max_scrolls, delay)
+            filters = discover_all(page, legends, args.max_scrolls, delay)
+            links = sorted(filters)
             fresh = [
                 url for url in links
                 if state.get(url, {}).get("status") not in skip
@@ -731,9 +868,12 @@ def main():
             )
 
             if args.probe:
+                multi = sum(1 for url in links if len(filters[url]) > 1)
+                print(f"Filter check: {multi} of {len(links)} decks surfaced under "
+                      "more than one Legend filter (0 expected if the filter narrows results).")
                 for url in links[:25]:
                     status = state.get(url, {}).get("status", "new")
-                    print(f"  [{status}] {url}")
+                    print(f"  [{status}] {url}  filters={sorted(filters[url])}")
                 return
 
             todo = fresh[:args.max_decks]
@@ -767,7 +907,8 @@ def main():
                     raw_path.write_text(raw_text, encoding="utf-8")
 
                     deck = build_deck(
-                        url, f"raw/{raw_name}", raw_text, catalog_by_name
+                        url, f"raw/{raw_name}", raw_text, catalog_by_name,
+                        sorted(filters.get(url, ())), legend_table,
                     )
                     unknown_cards = deck["unknown_cards"]
 
@@ -792,7 +933,8 @@ def main():
                         f"[{index}/{len(todo)}] {url}: "
                         f"{recognized} recognized copies; "
                         f"{len(unknown_cards)} unknown entries; "
-                        f"status={deck['parse_status']}"
+                        f"status={deck['parse_status']}; "
+                        f"legend={deck['legend_check']}"
                     )
                     for unk in unknown_cards[:5]:
                         print(f"    unknown [{unk['section']}]: {unk['scraped_name']!r}")
