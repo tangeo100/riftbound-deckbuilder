@@ -58,6 +58,8 @@ DELAY = 3.0
 OUT_DIR = Path("riftatlas_data")
 RAW_DIR = OUT_DIR / "raw"
 STATE_PATH = OUT_DIR / "state.jsonl"
+DISCOVERY_PATH = OUT_DIR / "discovery.jsonl"
+DISCOVERY_TTL_HOURS = 24
 DECKS_PATH = OUT_DIR / "decks.jsonl"
 SEQUENCES_PATH = OUT_DIR / "training_sequences.jsonl"
 
@@ -150,6 +152,10 @@ LEGENDS = {
 
 class Blocked(Exception):
     """Raised when the site indicates access is blocked."""
+
+
+class Stalled(Blocked):
+    """Raised after repeated page-load failures; the run stops instead of pushing harder."""
 
 
 def now():
@@ -332,7 +338,14 @@ def robots_allows(url):
 
 
 def render(page, url):
-    response = page.goto(url, wait_until="networkidle", timeout=45000)
+    response = page.goto(url, wait_until="domcontentloaded", timeout=45000)
+    try:
+        # JS-rendered pages: give requests a moment to settle, but don't hang
+        # on a page that never goes network-idle.
+        page.wait_for_load_state("networkidle", timeout=10000)
+    except Exception as exc:
+        if type(exc).__name__ != "TimeoutError":
+            raise
     status = response.status if response else 0
     body_text = page.locator("body").inner_text(timeout=15000)
 
@@ -352,6 +365,12 @@ def discover_for_legend(page, slug, max_scrolls, delay):
     """Collect community deck URLs shown for one Legend filter."""
     url = legend_url(slug)
     render(page, url)
+    try:
+        page.wait_for_selector('a[href*="/decks/community/"]', timeout=15000)
+    except Exception as exc:
+        if type(exc).__name__ != "TimeoutError":
+            raise
+        # no deck links appeared: an empty Legend, or a page that didn't finish
     links = set()
 
     for _ in range(max_scrolls + 1):
@@ -371,14 +390,87 @@ def discover_for_legend(page, slug, max_scrolls, delay):
     return links
 
 
-def discover_all(page, legends, max_scrolls, delay):
-    """Return {deck url: set of Legend slugs whose filter surfaced it}."""
-    found = {}
+def load_discovery(max_age_hours):
+    """slug -> set of deck URLs for Legends discovered recently enough to reuse."""
+    cached = {}
+    if not DISCOVERY_PATH.exists():
+        return cached
+    cutoff = datetime.now(timezone.utc).timestamp() - max_age_hours * 3600
+    with DISCOVERY_PATH.open(encoding="utf-8") as f:
+        for line in f:
+            try:
+                rec = json.loads(line)
+                when = datetime.fromisoformat(rec["at"]).timestamp()
+                if when >= cutoff and rec.get("urls"):
+                    cached[rec["slug"]] = set(rec["urls"])
+            except (json.JSONDecodeError, KeyError, ValueError, TypeError, AttributeError):
+                continue
+    return cached
+
+
+def record_discovery(slug, urls):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    lead = ""
+    if DISCOVERY_PATH.exists() and DISCOVERY_PATH.stat().st_size:
+        with DISCOVERY_PATH.open("rb") as f:
+            f.seek(-1, 2)
+            if f.read(1) != b"\n":
+                lead = "\n"
+    item = {"slug": slug, "urls": sorted(urls), "at": now()}
+    with DISCOVERY_PATH.open("a", encoding="utf-8") as f:
+        f.write(lead + json.dumps(item, ensure_ascii=False) + "\n")
+
+
+def discover_all(page, legends, max_scrolls, delay, cache=None):
+    """Return {deck url: set of Legend slugs whose filter surfaced it}.
+
+    A Legend page that fails to load is retried once after a longer wait. If
+    three Legends in a row fail, the run stops (Stalled) rather than pushing
+    harder. Each finished Legend is cached in discovery.jsonl, so a re-run
+    resumes instead of re-requesting everything. Empty results are not cached.
+    """
+    cache = cache or {}
+    found, failed, streak = {}, [], 0
     for index, slug in enumerate(legends, 1):
-        print(f"[Legend {index}/{len(legends)}] {slug}")
-        for url in discover_for_legend(page, slug, max_scrolls, delay):
+        if slug in cache:
+            print(f"[Legend {index}/{len(legends)}] {slug}: {len(cache[slug])} decks (cached)")
+            urls = cache[slug]
+        else:
+            print(f"[Legend {index}/{len(legends)}] {slug}")
+            urls = None
+            for attempt in (1, 2):
+                try:
+                    urls = discover_for_legend(page, slug, max_scrolls, delay)
+                    break
+                except Blocked:
+                    raise
+                except Exception as exc:
+                    first = (str(exc).splitlines() or [""])[0]
+                    print(f"  attempt {attempt} failed: {type(exc).__name__}: {first}"[:220])
+                    if attempt == 1:
+                        time.sleep(delay * 3)
+            if urls is None:
+                failed.append(slug)
+                streak += 1
+                if streak >= 3:
+                    raise Stalled(
+                        "3 Legend pages in a row failed to load; stopping instead of "
+                        "pushing harder. Finished Legends are cached. Try again later, "
+                        "perhaps with a larger --delay."
+                    )
+                time.sleep(delay)
+                continue
+            streak = 0
+            if urls:
+                record_discovery(slug, urls)
+            else:
+                print("  0 decks found (none for this Legend, or the page did not finish loading)")
+            time.sleep(delay)
+        for url in urls:
             found.setdefault(url, set()).add(slug)
-        time.sleep(delay)
+    if failed:
+        print(f"{len(failed)} Legend page(s) failed to load: {failed}. "
+              "Re-run to retry them; finished Legends are cached.")
     return found
 
 
@@ -849,6 +941,8 @@ def main():
                         help="retry URLs previously marked error")
     parser.add_argument("--delay", type=float, default=DELAY,
                         help="minimum seconds between page requests")
+    parser.add_argument("--rediscover", action="store_true",
+                        help="ignore cached Legend listings (discovery.jsonl)")
     parser.add_argument("--reparse", action="store_true",
                         help="re-parse saved pages in riftatlas_data/raw "
                              "(no network) into *.reparsed.jsonl files")
@@ -932,7 +1026,8 @@ def main():
         page = context.new_page()
 
         try:
-            filters = discover_all(page, legends, args.max_scrolls, delay)
+            cache = {} if args.rediscover else load_discovery(DISCOVERY_TTL_HOURS)
+            filters = discover_all(page, legends, args.max_scrolls, delay, cache)
             links = sorted(filters)
             fresh = [
                 url for url in links
@@ -962,6 +1057,7 @@ def main():
             with DECKS_PATH.open("a", encoding="utf-8") as deck_out, \
                  SEQUENCES_PATH.open("a", encoding="utf-8") as seq_out:
 
+                error_streak = 0
                 for index, url in enumerate(todo, 1):
                     if not rp.can_fetch(UA, url):
                         record_state(url, "robots", "disallowed by robots.txt")
@@ -977,8 +1073,15 @@ def main():
                         note = f"{type(exc).__name__}: {exc}"[:300]
                         record_state(url, "error", note)
                         print(f"[{index}/{len(todo)}] error: {note}")
+                        error_streak += 1
+                        if error_streak >= 3:
+                            raise Stalled(
+                                "3 deck pages in a row failed to load; stopping instead "
+                                "of pushing harder. Retry later with --retry-errors."
+                            )
                         continue
 
+                    error_streak = 0
                     key = hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
                     raw_name = f"{key}.txt"
                     raw_path = RAW_DIR / raw_name
@@ -1018,7 +1121,7 @@ def main():
                         print(f"    unknown [{unk['section']}]: {unk['scraped_name']!r}")
 
         except Blocked as exc:
-            print("BLOCKED:", exc, file=sys.stderr)
+            print("STOPPED:" if isinstance(exc, Stalled) else "BLOCKED:", exc, file=sys.stderr)
             sys.exit(2)
         finally:
             browser.close()
